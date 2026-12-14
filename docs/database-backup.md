@@ -6,7 +6,7 @@ Use `backup` to take a snapshot of the entire shared SQLite database.
 uv run agentmemory backup --db .\memory.sqlite3 --output .\memory-backup.sqlite3
 ```
 
-The backup contains all projects, including decision revisions, archives, Git and file evidence, session checkpoints, and the FTS5 search index. The SQLite online backup API includes committed changes still in the write-ahead log (WAL) while the database is open. Keep the resulting backup file in a private location. Backups made before a purge can still contain the purged records. [SQLite Online Backup API](https://sqlite.org/backup.html)
+The backup contains all projects, including decision revisions, archives, Git and file evidence, session checkpoints, the FTS5 search index, and any cached decision vectors. The SQLite online backup API includes committed changes still in the write-ahead log (WAL) while the database is open. Keep the resulting backup file in a private location. Backups made before a purge can still contain the purged records. [SQLite Online Backup API](https://sqlite.org/backup.html)
 
 Restore to a new file, then point the CLI or MCP server at that file.
 

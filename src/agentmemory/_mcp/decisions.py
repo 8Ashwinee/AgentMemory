@@ -7,10 +7,11 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from ..database.store import find_git_project_id, register_git_project
+from ..embedding_model import SemanticSearchError
 from ..evidence import capture_evidence
 from ..project import GitProject, ProjectResolutionError
 from ..secret_filter import SecretDetectedError
-from ..semantic import SemanticSearchError, semantic_search
+from ..semantic import semantic_search
 from ..storage import (
     add_decision,
     decision_search_match,
@@ -88,9 +89,11 @@ def register_decision_tools(
             body_limit=4096,
         )
 
-    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+    @server.tool(annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False,
+    ))
     def memory_search(request: SearchRequest) -> SearchResult:
-        """Search active decisions using lexical, semantic, or hybrid ranking."""
+        """Search active decisions. Semantic and hybrid ranking may cache vectors locally."""
         check_binding()
         try:
             with _read_database(database_path) as connection:
@@ -108,7 +111,7 @@ def register_decision_tools(
                     ]
             if request.mode != "lexical":
                 matches = semantic_search(
-                    f"{database_path.as_uri()}?mode=ro", project_id, request.query, request.limit,
+                    database_path, project_id, request.query, request.limit,
                     hybrid=request.mode == "hybrid",
                 )
         except (ValueError, SemanticSearchError) as error:

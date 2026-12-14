@@ -37,9 +37,15 @@ For MCP, install the optional dependencies in the local environment that launche
 
 Use `"mode":"hybrid"` in the request to combine both rankings.
 
-The model lives under the standard local AgentMemory data directory. Set `AGENTMEMORY_MODEL_DIR` in the CLI or MCP server environment to use another location. SQLite backups contain the source decisions. Run model setup separately on a new installation.
+The model lives under the standard local AgentMemory data directory. Set `AGENTMEMORY_MODEL_DIR` in the CLI or MCP server environment to use another location. SQLite backups contain the source decisions and any saved vectors. Run model setup separately on a new installation.
 
-This implementation scans the selected records and recomputes their vectors per query. It keeps model weights locally and stores no decision vectors. Processing time grows with project size. The model uses up to 512 tokens per input, and nearest results can be weak when the query is broad or unrelated. No relevance threshold is applied.
+## SQLite vector cache
+
+Semantic and hybrid searches cache decision vectors on first use. Later searches reuse vectors for unchanged decision text and the same model version. Queries are embedded as needed and are never saved to the cache.
+
+Changing a title or body removes the corresponding cached vector in the same SQLite transaction. The next search computes the new vector. Archiving keeps the vector available for archived search. Permanent deletion removes the vector along with the decision. Searches can still use in-memory vectors when the database is read-only or another writer temporarily prevents a cache write.
+
+Both modes scan the selected project's vectors, so ranking time still grows with project size. The model uses up to 512 tokens per input, and nearest results can be weak when the query is broad or unrelated. No relevance threshold is applied.
 
 The optional integration tests exercise the real model in English and Turkish and through MCP stdio. Run them after setup.
 

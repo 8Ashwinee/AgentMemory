@@ -19,9 +19,11 @@ Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 - Added [SQLite backup and restore commands](database-backup.md) for the entire shared database. They verify SQLite integrity and foreign keys before publishing a new file. A temporary WAL-mode database test covers decisions, history, evidence, search and checkpoint data.
 - Added [archived decision search and reactivation](decision-revisions.md#archive-and-reactivate-a-decision). The CLI can find and reactivate a scoped decision while preserving its ID, revisions and evidence.
 - Added [decision conflict review](decision-conflicts.md) for different values under a shared key. Detection uses current decisions in the same project and evaluates Git and file evidence for the receiving checkout. CLI search and MCP reads flag conflicts and withhold conflicting decision content.
-- Added [optional local semantic search](semantic-search.md) to the CLI and MCP using quantized multilingual E5 on CPU. Search ranks the selected project's decision texts with cosine similarity without storing vectors. The real-model fixture compares English and Turkish queries against the default FTS5 search.
+- Added [optional local semantic search](semantic-search.md) to the CLI and MCP using quantized multilingual E5 on CPU. Search ranks the selected project's decision texts with cosine similarity. The real-model fixture compares English and Turkish queries against the default FTS5 search.
 - Added [hybrid search](semantic-search.md#hybrid-search) to the CLI and MCP. Reciprocal Rank Fusion combines the FTS5 and offline semantic rankings, deduplicates decisions and retains the project, archive, evidence and conflict checks.
 - Split CLI command groups and MCP tool handlers into internal modules. The existing CLI and MCP entry points, command output and tool schemas were checked against the pre-refactor behavior.
+- Added a [local SQLite vector cache](semantic-search.md#sqlite-vector-cache) for semantic and hybrid search. Text edits invalidate vectors in the same transaction, purge removes them and a later search computes missing vectors.
+- Added a [reproducible MCP retrieval benchmark](research/retrieval-benchmark.md) for lexical, semantic and hybrid search. It measures labeled retrieval, abstention, isolation and empty versus populated vector-cache latency.
 
 To search an existing database:
 
@@ -61,7 +63,7 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 ## Pending and gates
 
 - **In progress:** Phase 2. Claude Code passed its MCP connection check, and authenticated tool calls are deferred.
-- **Pending validation:** live competitor fixture, user interviews, exact host compatibility, reproducible performance measurements and release name eligibility.
+- **Pending validation:** live competitor fixture, user interviews, exact host compatibility, performance at larger scales and release name eligibility.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
 ## Decisions

@@ -1,6 +1,6 @@
 # Benchmark strategy
 
-Proposed methodology. **No benchmark has run.** Source review date 2026-12-11.
+Proposed methodology for the full handoff and scale evaluation. The [local retrieval benchmark](retrieval-benchmark.md) compares the search modes through a small synthetic MCP fixture. Source review date 2026-12-11.
 
 ## Objectives and controls
 
