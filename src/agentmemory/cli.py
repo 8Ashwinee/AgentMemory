@@ -11,6 +11,7 @@ from .storage import (
     update_decision,
     list_decision_revisions,
     archive_decision,
+    search_decisions,
 )
 
 app = typer.Typer()
@@ -70,7 +71,6 @@ def update(
     title: str = typer.Option(..., "--title", help="New decision title."),
     body: str = typer.Option(..., "--body", help="New decision text."),
 ) -> None:
-    """Update a project decision and preserve its previous revision."""
     db_uri = f"{db.resolve().as_uri()}?mode=rw"
 
     try:
@@ -98,7 +98,6 @@ def history(
     project: str = typer.Option(..., "--project", help="Project ID."),
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
 ) -> None:
-    """List the previous revisions of a project decision."""
     db_uri = f"{db.resolve().as_uri()}?mode=ro"
 
     try:
@@ -126,7 +125,6 @@ def archive(
     project: str = typer.Option(..., "--project", help="Project ID."),
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
 ) -> None:
-    """Archive a decision and preserve its revision history."""
     db_uri = f"{db.resolve().as_uri()}?mode=rw"
 
     try:
@@ -145,3 +143,43 @@ def archive(
         raise typer.Exit(code=1)
 
     typer.echo(f"Archived decision {decision_id}")
+
+
+@app.command()
+def search(
+    db: Path = typer.Option(..., "--db", help="SQLite database path."),
+    project: str = typer.Option(..., "--project", help="Project ID."),
+    query: str = typer.Option(..., "--query", help="Words to search for."),
+    limit: int = typer.Option(10, "--limit", min=1, max=100, help="Maximum results."),
+) -> None:
+    """Search active decisions in a project."""
+    db_uri = db.resolve().as_uri()
+
+    try:
+        with closing(sqlite3.connect(f"{db_uri}?mode=ro", uri=True)) as connection:
+            search_ready = connection.execute("PRAGMA user_version").fetchone()[0] >= 1
+            if search_ready:
+                decisions = search_decisions(
+                    connection, project_id=project, query=query, limit=limit
+                )
+
+        if not search_ready:
+            with closing(sqlite3.connect(f"{db_uri}?mode=rw", uri=True)) as connection:
+                initialize_storage(connection)
+                decisions = search_decisions(
+                    connection, project_id=project, query=query, limit=limit
+                )
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    except sqlite3.Error as error:
+        typer.echo("Could not search the memory database.", err=True)
+        raise typer.Exit(code=1) from error
+
+    if not decisions:
+        typer.echo("No matching decisions.")
+        return
+
+    for decision in decisions:
+        typer.echo(f"{decision['id']}: {decision['title']}")
+        typer.echo(decision["body"])

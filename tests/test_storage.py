@@ -9,6 +9,7 @@ from agentmemory.storage import (
     initialize_storage,
     list_decision_revisions,
     archive_decision,
+    search_decisions,
 )
 
 from agentmemory.storage import (
@@ -153,3 +154,55 @@ def test_archived_decision_is_hidden_from_get_but_keeps_history(tmp_path):
                 "body": original_body,
             }
         ]
+
+
+def test_search_tracks_updates_and_excludes_archives_and_other_projects(tmp_path):
+    db_path = tmp_path / "memory.sqlite3"
+    with closing(sqlite3.connect(db_path)) as connection:
+        initialize_storage(connection)
+        first = add_decision(
+            connection,
+            project_id="project-a",
+            title="SQLite",
+            body="Original storage engine",
+        )
+        second = add_decision(
+            connection,
+            project_id="project-a",
+            title="SQLite",
+            body="Original storage engine",
+        )
+        foreign = add_decision(
+            connection,
+            project_id="project-b",
+            title="SQLite",
+            body="Original storage engine",
+        )
+        connection.commit()
+
+        def matched_ids(project_id, query, limit=10):
+            return [
+                record["id"]
+                for record in search_decisions(
+                    connection, project_id=project_id, query=query, limit=limit
+                )
+            ]
+
+        assert matched_ids("project-a", "SQLite original") == [first, second]
+        assert matched_ids("project-a", "SQLite original", limit=1) == [first]
+        assert matched_ids("project-b", "SQLite original") == [foreign]
+
+        update_decision(
+            connection,
+            project_id="project-a",
+            decision_id=first,
+            title="SQLite FTS5",
+            body="Updated storage engine",
+        )
+        assert matched_ids("project-a", "original") == [second]
+        assert matched_ids("project-a", 'SQLite "updated"') == [first]
+        assert matched_ids("project-a", "updated OR original") == []
+
+        archive_decision(connection, project_id="project-a", decision_id=first)
+        assert matched_ids("project-a", "updated") == []
+        assert matched_ids("project-b", "original") == [foreign]

@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from .database.store import createDecision, initialize_storage
 
@@ -167,3 +168,46 @@ def archive_decision(
 
             if existing_archive is None:
                 raise LookupError("Decision not found.")
+
+
+def search_decisions(
+    connection: sqlite3.Connection,
+    *,
+    project_id: str,
+    query: str,
+    limit: int = 10,
+) -> list[dict[str, int | str]]:
+    """Find active decisions that contain all the supplied words."""
+    if len(query) > 512:
+        raise ValueError("Search query must be at most 512 characters.")
+    terms = re.findall(r"[^\W_]+", query)
+    if not terms:
+        raise ValueError("Search query must contain at least one letter or digit.")
+    if len(terms) > 32:
+        raise ValueError("Search query must contain at most 32 words.")
+    if not 1 <= limit <= 100:
+        raise ValueError("Search limit must be between 1 and 100.")
+
+    match_query = " AND ".join(f'"{term}"' for term in terms)
+    rows = connection.execute(
+        """
+        SELECT d.id, d.project_id, d.title, d.body
+        FROM decision_search
+        JOIN decisions AS d ON d.id = decision_search.rowid
+        WHERE decision_search MATCH ?
+          AND d.project_id = ?
+          AND NOT EXISTS (
+              SELECT 1
+              FROM decision_archives AS a
+              WHERE a.project_id = d.project_id AND a.decision_id = d.id
+          )
+        ORDER BY bm25(decision_search), d.id
+        LIMIT ?
+        """,
+        (match_query, project_id, limit),
+    ).fetchall()
+
+    return [
+        {"id": decision_id, "project_id": project, "title": title, "body": body}
+        for decision_id, project, title, body in rows
+    ]

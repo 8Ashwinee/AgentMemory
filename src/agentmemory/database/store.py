@@ -50,6 +50,68 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
         """
     )
 
+    _initialize_decision_search(connection)
+
+
+def _initialize_decision_search(connection: sqlite3.Connection) -> None:
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return
+
+    connection.execute("BEGIN IMMEDIATE")
+    with connection:
+        # Another process may have upgraded the database before we got the lock.
+        if connection.execute("PRAGMA user_version").fetchone()[0] >= 1:
+            return
+
+        connection.execute(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS decision_search USING fts5(
+                title,
+                body,
+                content='decisions',
+                content_rowid='id'
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS decisions_search_after_insert
+            AFTER INSERT ON decisions
+            BEGIN
+                INSERT INTO decision_search(rowid, title, body)
+                VALUES (new.id, new.title, new.body);
+            END
+            """
+        )
+        connection.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS decisions_search_after_update
+            AFTER UPDATE OF title, body ON decisions
+            BEGIN
+                INSERT INTO decision_search(decision_search, rowid, title, body)
+                VALUES ('delete', old.id, old.title, old.body);
+
+                INSERT INTO decision_search(rowid, title, body)
+                VALUES (new.id, new.title, new.body);
+            END
+            """
+        )
+        connection.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS decisions_search_after_delete
+            AFTER DELETE ON decisions
+            BEGIN
+                INSERT INTO decision_search(decision_search, rowid, title, body)
+                VALUES ('delete', old.id, old.title, old.body);
+            END
+            """
+        )
+        connection.execute(
+            "INSERT INTO decision_search(decision_search) VALUES ('rebuild')"
+        )
+        connection.execute("PRAGMA user_version = 1")
+
+
 def createDecision(
     connection: sqlite3.Connection,
     *,
