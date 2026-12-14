@@ -21,6 +21,7 @@ Phase 0 research and design, as of 2026-12-11. Architectural designs and decisio
 - [Model Context Protocol research](research/mcp-research.md)
 - [Agent Skills research](research/agent-skills-research.md)
 - [Benchmark strategy](research/benchmark-strategy.md)
+- [Local retrieval benchmark](research/retrieval-benchmark.md)
 
 ## Architecture
 

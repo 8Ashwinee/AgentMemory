@@ -8,14 +8,9 @@ from io import BytesIO
 import pytest
 from typer.testing import CliRunner
 
-from agentmemory import semantic
+from agentmemory import embedding_model, semantic
 from agentmemory.cli import app
 from agentmemory.storage import add_decision, archive_decision, initialize_storage
-
-
-class Vector(tuple):
-    def __matmul__(self, other):
-        return sum(left * right for left, right in zip(self, other, strict=True))
 
 
 def test_semantic_search_ranks_paraphrases_and_preserves_scope(tmp_path, monkeypatch):
@@ -37,7 +32,7 @@ def test_semantic_search_ranks_paraphrases_and_preserves_scope(tmp_path, monkeyp
         def encode(self, texts):
             seen.extend(texts)
             return [
-                Vector((1, 0)) if text.startswith(("query:", "passage: SQLite")) else Vector((0, 1))
+                (1, 0) if text.startswith(("query:", "passage: SQLite")) else (0, 1)
                 for text in texts
             ]
 
@@ -47,7 +42,6 @@ def test_semantic_search_ranks_paraphrases_and_preserves_scope(tmp_path, monkeyp
     lexical = runner.invoke(app, args)
     assert lexical.exit_code == 0 and lexical.output.strip() == "No matching decisions."
     assert seen == []
-    before = db.read_bytes()
 
     result = runner.invoke(app, [*args, "--semantic", "--limit", "1"])
     assert result.exit_code == 0, result.output
@@ -62,7 +56,6 @@ def test_semantic_search_ranks_paraphrases_and_preserves_scope(tmp_path, monkeyp
     assert archived_result.exit_code == 0, archived_result.output
     assert archived_result.output.splitlines() == [f"{archived}: Archived", "Old decision."]
     assert seen[1:] == ["passage: Archived\nOld decision."]
-    assert db.read_bytes() == before
 
     with closing(sqlite3.connect(db)) as connection, connection:
         add_decision(
@@ -93,10 +86,10 @@ def test_model_search_does_not_return_a_decision_archived_during_encoding(tmp_pa
             if texts[0].startswith("passage:"):
                 with closing(sqlite3.connect(db, timeout=0)) as writer:
                     archive_decision(writer, project_id="a", decision_id=decision_id)
-            return [Vector((1,)) for _ in texts]
+            return [(1,) for _ in texts]
 
     monkeypatch.setattr(semantic, "_load_encoder", lambda _: Encoder())
-    assert semantic.semantic_search(f"{db.as_uri()}?mode=ro", "a", "database", 1, hybrid=hybrid) == []
+    assert semantic.semantic_search(db, "a", "database", 1, hybrid=hybrid) == []
 
 
 def test_hybrid_search_fuses_both_rankings_without_duplicates_or_scope_leaks(tmp_path, monkeypatch):
@@ -129,7 +122,7 @@ def test_hybrid_search_fuses_both_rankings_without_duplicates_or_scope_leaks(tmp
                 "passage: SQLITE_BUSY SQLITE_BUSY SQLITE_BUSY": 0,
             }
             return [
-                Vector((scores.get(text.split("\n", 1)[0], 0.5),))
+                (scores.get(text.split("\n", 1)[0], 0.5),)
                 for text in texts
             ]
 
@@ -161,7 +154,7 @@ def test_hybrid_search_backfills_legacy_fts_and_handles_queries_without_words(tm
 
     class Encoder:
         def encode(self, texts):
-            return [Vector((1,)) for _ in texts]
+            return [(1,) for _ in texts]
 
     monkeypatch.setattr(semantic, "_load_encoder", lambda _: Encoder())
     runner = CliRunner()
@@ -179,14 +172,14 @@ def test_setup_checks_artifact_hash_before_publishing_and_reuses_valid_files(tmp
     name = "test-model.onnx"
     digest = hashlib.sha256(content).hexdigest()
     monkeypatch.setenv("AGENTMEMORY_MODEL_DIR", str(tmp_path))
-    monkeypatch.setattr(semantic, "ARTIFACTS", {name: digest})
+    monkeypatch.setattr(embedding_model, "ARTIFACTS", {name: digest})
     downloads = []
 
     def download(url, *, timeout):
         downloads.append(url)
         return BytesIO(b"damaged content" if len(downloads) == 1 else content)
 
-    monkeypatch.setattr(semantic, "urlopen", download)
+    monkeypatch.setattr(embedding_model, "urlopen", download)
     runner = CliRunner()
     failed = runner.invoke(app, ["semantic-setup"])
     assert failed.exit_code == 1
@@ -196,7 +189,7 @@ def test_setup_checks_artifact_hash_before_publishing_and_reuses_valid_files(tmp
         result = runner.invoke(app, ["semantic-setup"])
         assert result.exit_code == 0, result.output
     assert (tmp_path / name).read_bytes() == content
-    assert downloads == [f"{semantic.MODEL_URL}/{name}"] * 2
+    assert downloads == [f"{embedding_model.MODEL_URL}/{name}"] * 2
 
 
 @pytest.mark.skipif(

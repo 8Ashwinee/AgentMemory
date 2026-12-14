@@ -6,7 +6,8 @@ import typer
 
 from ..conflicts import active_positions, conflict_reason, normalize_key
 from ..project import default_database_path
-from ..semantic import SemanticSearchError, download_model, semantic_search
+from ..embedding_model import SemanticSearchError, download_model
+from ..semantic import semantic_search
 from ..storage import SearchMatch, decision_search_match, get_decision_evidence, initialize_storage, search_decisions
 from .context import (
     DatabaseOption,
@@ -98,7 +99,8 @@ def search(
         typer.echo("Choose either --semantic or --hybrid.", err=True)
         raise typer.Exit(code=2)
     scope = _project_scope(project)
-    db_uri = (db or default_database_path()).resolve().as_uri()
+    database = (db or default_database_path()).resolve()
+    db_uri = database.as_uri()
 
     try:
         with closing(sqlite3.connect(f"{db_uri}?mode=ro", uri=True)) as connection:
@@ -116,7 +118,7 @@ def search(
                     decisions = _search_with_evidence(connection, project_id, query, limit, archived=archived)
         if semantic or hybrid:
             decisions = semantic_search(
-                f"{db_uri}?mode=ro", project_id, query, limit, archived=archived, hybrid=hybrid
+                database, project_id, query, limit, archived=archived, hybrid=hybrid
             )
     except LookupError:
         decisions = []

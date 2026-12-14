@@ -1,8 +1,10 @@
 import asyncio
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import pytest
 from mcp import Client, StdioServerParameters
@@ -57,7 +59,8 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                 "memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"
             }
             assert tools["memory_get"].annotations.read_only_hint is True
-            assert tools["memory_search"].annotations.read_only_hint is True
+            assert tools["memory_search"].annotations.read_only_hint is False
+            assert tools["memory_search"].annotations.destructive_hint is False
             assert tools["memory_store"].annotations.read_only_hint is False
             assert tools["session_checkpoint"].annotations.idempotent_hint is True
             assert tools["session_resume"].annotations.read_only_hint is True
@@ -170,6 +173,10 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                         }})
                         assert not similar.is_error, similar.content
                         assert similar.structured_content["decisions"][0]["decision_id"] == decision_id
+                    with closing(sqlite3.connect(db)) as connection:
+                        assert connection.execute(
+                            "SELECT decision_id, length(vector) FROM decision_embeddings"
+                        ).fetchall() == [(decision_id, 384 * 4)]
                 restored = await resume(consumer, session_id=session_id)
                 assert not restored.is_error
                 handoff = restored.structured_content
@@ -305,6 +312,11 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
             assert handoff["status"] == "available"
             assert handoff["decisions"] == []
             assert handoff["unavailable_decision_ids"] == [decision_id]
+            if os.environ.get("AGENTMEMORY_TEST_SEMANTIC") == "1":
+                with closing(sqlite3.connect(db)) as connection:
+                    assert connection.execute(
+                        "SELECT 1 FROM decision_embeddings WHERE decision_id = ?", (decision_id,)
+                    ).fetchone() is None
 
     async def exercise_with_timeout():
         async with asyncio.timeout(60):
