@@ -1,6 +1,6 @@
 # Project status
 
-Updated **2026-12-14**. Current phase **Phase 1 — Memory Core**.
+Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 
 ## Completed
 
@@ -10,6 +10,8 @@ Updated **2026-12-14**. Current phase **Phase 1 — Memory Core**.
 - Implemented SQLite-backed decision creation, retrieval, revision history and archiving, with project-scoped CLI commands.
 - Added FTS5 search for decision titles and bodies. Older databases are backfilled on first use, and SQLite triggers keep the index in sync. Search only returns active decisions in the selected project.
 - Added automatic Git project identity to the CLI. Linked worktrees share one project ID and independent clones have separate IDs, including clones of the same origin.
+- Added Git and file evidence for decisions, with read-time review reasons and evidence preserved in revision history.
+- Added a local [MCP stdio server](MCP.md) for decision storage, retrieval and search in a startup-bound Git worktree. The official SDK client is exercised over stdio in both protocol modes.
 
 To search an existing database:
 
@@ -32,9 +34,23 @@ Run the second command from any linked worktree using the same installed CLI and
 
 The registry associates an opaque project ID with the canonical shared Git directory and its filesystem identity. The first `add` for a Git project creates that association. Reads and failed lookups leave the registry unchanged. Moving the shared Git directory changes the binding. Existing named records remain available through their original `--project` and database path; outside Git use an explicit project name. The `git:` prefix is reserved for automatically resolved IDs.
 
+## Decision evidence
+
+```powershell
+uv run agentmemory add --title "Use SQLite" --body "Store decisions locally." --evidence pyproject.toml
+uv run agentmemory get --id 1
+uv run agentmemory search --query "SQLite"
+```
+
+Repeat `--evidence` for up to eight worktree files. Paths are relative to the command's working directory and stored relative to the repository root. Each source must be a regular file of at most 4 MiB. AgentMemory records the current Git commit and the SHA-256 digest of each source's working-tree bytes, including uncommitted changes. It keeps paths and digests in the database and leaves the file contents on disk.
+
+If a source changes, disappears or cannot be checked, or if the recorded commit cannot be verified as an ancestor of the current commit, `get` flags the decision for review and still shows its contents for inspection. `search` shows the decision ID and review reason for those matches. Evidence verification describes the observed checkout; source bytes and commits cannot establish the correctness of a decision by themselves.
+
+An `update` without `--evidence` keeps the current evidence. After reviewing a change, pass `--evidence` with all relevant paths to replace the current evidence. The prior revision retains its original commit and sources. Existing decisions without evidence retain their previous behavior.
+
 ## Pending and gates
 
-- **In progress:** Phase 1 storage and CLI validation. Git evidence capture and freshness checks are still pending.
+- **In progress:** Phase 2. Live Claude Code and Codex compatibility checks and session handoff are pending.
 - **Pending validation:** live competitor fixture, user interviews, exact host compatibility, reproducible performance measurements and release name eligibility.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
@@ -50,4 +66,4 @@ Closest competitors may match usability and quality. Explicit capture may be ski
 
 ## Next recommended actions
 
-Implement and validate basic Git evidence capture and freshness checks. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
+Validate the MCP tools in live Claude Code and Codex sessions, then add and validate session handoff. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.

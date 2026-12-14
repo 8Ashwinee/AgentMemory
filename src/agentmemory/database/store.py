@@ -53,6 +53,20 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
         """
     )
 
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS decision_evidence (
+            project_id TEXT NOT NULL,
+            decision_id INTEGER NOT NULL,
+            revision_number INTEGER NOT NULL CHECK (revision_number >= 0),
+            git_commit TEXT NOT NULL,
+            sources TEXT NOT NULL,
+            PRIMARY KEY (project_id, decision_id, revision_number),
+            FOREIGN KEY (project_id, decision_id)
+                REFERENCES decisions (project_id, id)
+        )
+        """
+    )
     _initialize_decision_search(connection)
 
 

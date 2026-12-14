@@ -5,6 +5,7 @@ Phase 0 research and design, as of 2026-12-11. Architectural designs and decisio
 ## Project management
 
 - [Project status](PROJECT_STATUS.md)
+- [MCP stdio setup and tools](MCP.md)
 - [Roadmap](ROADMAP.md)
 - [MVP scope](MVP.md)
 
