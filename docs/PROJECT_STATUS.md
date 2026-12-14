@@ -75,6 +75,7 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Pending and gates
 
+- **Release artifacts:** Built the [Codex preview wheel and source archive](preview-release.md#candidate-8995ebe-artifacts) from `8995ebe`. Both files passed clean CLI and MCP installs on Windows and Ubuntu/WSL2. macOS source CI passed and exact artifact installation remains pending.
 - **Codex source preview:** The [authenticated Windows check](preview-release.md#authenticated-windows-preview-attempt) recovered a decision and checkpoint in a fresh session. A later [Windows approval-flow check](preview-release.md#windows-setup-with-command-approval) verified a sandboxed `doctor --mcp` and Codex registration after command-level approval. A bare link elicited a clarification.
 - **Host and platform validation:** Hosted core and clean setup checks passed on Windows, Linux and macOS. Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated Claude Code decision and checkpoint calls are deferred. [Hosted CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49265449781)
 - **Retrieval validation:** Improve rejection of unrelated queries in semantic and hybrid search using a separate tuning set. Measure whether reducing first-query vector-cache population time helps on representative projects. Extend handoff measurements to other workflows and host-reported tokens, and evaluate near-duplicate detection without merging records.
