@@ -162,13 +162,14 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                 )
                 assert matches.structured_content["decisions"][0]["decision_id"] == decision_id
                 if os.environ.get("AGENTMEMORY_TEST_SEMANTIC") == "1":
-                    similar = await consumer.call_tool("memory_search", {"request": {
-                        "query": "How should we persist project choices?",
-                        "mode": "semantic",
-                        "limit": 1,
-                    }})
-                    assert not similar.is_error, similar.content
-                    assert similar.structured_content["decisions"][0]["decision_id"] == decision_id
+                    for mode in ("semantic", "hybrid"):
+                        similar = await consumer.call_tool("memory_search", {"request": {
+                            "query": "How should we persist project choices?",
+                            "mode": mode,
+                            "limit": 1,
+                        }})
+                        assert not similar.is_error, similar.content
+                        assert similar.structured_content["decisions"][0]["decision_id"] == decision_id
                 restored = await resume(consumer, session_id=session_id)
                 assert not restored.is_error
                 handoff = restored.structured_content
@@ -197,11 +198,22 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                 }})
                 conflicted_search = await consumer.call_tool("memory_search", {"request": {"query": "SQLite"}})
                 conflicted_resume = await resume(consumer, session_id=session_id)
-                for item in (
+                reviewed_decisions = [
                     conflicted_get.structured_content,
                     conflicted_search.structured_content["decisions"][0],
                     conflicted_resume.structured_content["decisions"][0],
-                ):
+                ]
+                if os.environ.get("AGENTMEMORY_TEST_SEMANTIC") == "1":
+                    conflicted_hybrid = await consumer.call_tool("memory_search", {"request": {
+                        "query": "SQLite", "mode": "hybrid", "limit": 2,
+                    }})
+                    assert not conflicted_hybrid.is_error, conflicted_hybrid.content
+                    hybrid_decisions = conflicted_hybrid.structured_content["decisions"]
+                    assert {item["decision_id"] for item in hybrid_decisions} == {decision_id, other_id}
+                    reviewed_decisions.append(next(
+                        item for item in hybrid_decisions if item["decision_id"] == decision_id
+                    ))
+                for item in reviewed_decisions:
                     assert item["status"] == "needs_review"
                     assert f"Conflicting decision {other_id}" in item["review_reasons"][0]
                     assert item.get("title") is None and item.get("body") is None
