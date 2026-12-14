@@ -1,0 +1,109 @@
+import json
+import shutil
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from agentmemory._cli import setup as setup_cli
+from agentmemory.cli import app
+from agentmemory.client_config import CONFIG_PATHS
+from agentmemory.project import run_git
+
+
+pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="Setup requires a Git worktree.")
+
+
+def init_worktree(path: Path) -> Path:
+    path.mkdir()
+    run_git(path, "init", "--quiet").check_returncode()
+    return path.resolve()
+
+
+def read_servers(path: Path, client: str) -> dict:
+    text = path.read_text(encoding="utf-8")
+    if client == "codex":
+        return tomllib.loads(text)["mcp_servers"]
+    return json.loads(text)["mcpServers"]
+
+
+@pytest.mark.parametrize("client", ["codex", "claude"])
+def test_setup_registers_only_the_target_worktree_and_can_be_repeated(tmp_path, client):
+    root = init_worktree(tmp_path / "target with spaces")
+    relative = CONFIG_PATHS[client]
+    config = root / relative
+    config.parent.mkdir(exist_ok=True)
+    existing = (
+        '# Keep this comment\n[mcp_servers.other]\ncommand = "other"\n'
+        if client == "codex" else '{"mcpServers":{"other":{"command":"other"}},"custom":true}'
+    )
+    config.write_text(existing, encoding="utf-8")
+    other = init_worktree(tmp_path / "other checkout")
+    database = tmp_path / "explicit.sqlite3"
+    runner = CliRunner()
+    args = ["setup", "--client", client, "--worktree", str(root), "--db", str(database)]
+    if client == "claude":
+        nested = root / "subdirectory"
+        nested.mkdir()
+        args[4] = str(nested)
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    assert "[PASS] MCP stdio" in result.output
+    assert "Registered AgentMemory" in result.output
+    servers = read_servers(config, client)
+    assert servers["other"]["command"] == "other"
+    registered = servers["agentmemory"]
+    assert registered["command"] == sys.executable
+    assert registered["args"] == [
+        "-m", "agentmemory.mcp_server", "--worktree", str(root), "--db", str(database),
+    ]
+    if client == "codex":
+        assert config.read_text(encoding="utf-8").startswith(existing)
+    else:
+        assert json.loads(config.read_text(encoding="utf-8"))["custom"] is True
+    assert run_git(root, "check-ignore", "-q", "--", relative).returncode == 0
+    assert not (other / relative).exists()
+    assert not database.exists()
+    before = config.read_bytes()
+    again = runner.invoke(app, args)
+    assert again.exit_code == 0, again.output
+    assert "Verified existing registration" in again.output
+    assert config.read_bytes() == before
+
+
+@pytest.mark.parametrize("client", ["codex", "claude"])
+def test_setup_does_not_overwrite_an_existing_registration(tmp_path, monkeypatch, client):
+    root = init_worktree(tmp_path / "target")
+    config = root / CONFIG_PATHS[client]
+    config.parent.mkdir(exist_ok=True)
+    original = (
+        b'[mcp_servers.agentmemory]\ncommand = "different"\n'
+        if client == "codex" else b'{"mcpServers":{"agentmemory":{"command":"different"}}}'
+    )
+    config.write_bytes(original)
+    monkeypatch.setattr(setup_cli, "installation_checks", lambda *args, **kwargs: [])
+
+    result = CliRunner().invoke(app, ["setup", "--client", client, "--worktree", str(root)])
+
+    assert result.exit_code == 1
+    assert "registration already exists" in result.output
+    assert config.read_bytes() == original
+
+
+def test_setup_preserves_tracked_client_configuration(tmp_path, monkeypatch):
+    root = init_worktree(tmp_path / "target")
+    config = root / CONFIG_PATHS["codex"]
+    config.parent.mkdir()
+    config.write_bytes(b"# Shared configuration\n")
+    run_git(root, "add", "--", CONFIG_PATHS["codex"]).check_returncode()
+    monkeypatch.setattr(setup_cli, "installation_checks", lambda *args, **kwargs: [])
+
+    result = CliRunner().invoke(app, ["setup", "--client", "codex", "--worktree", str(root)])
+
+    assert result.exit_code == 1
+    assert "tracked by Git" in result.output
+    assert config.read_bytes() == b"# Shared configuration\n"

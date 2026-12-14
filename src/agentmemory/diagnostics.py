@@ -1,5 +1,6 @@
 import asyncio
 import os
+import platform
 import sqlite3
 import sys
 from contextlib import closing
@@ -112,3 +113,21 @@ def check_mcp(worktree: Path, database: Path) -> Check:
     if not expected <= tools:
         return Check("FAIL", "MCP stdio", "Local server responded but required tools are missing.")
     return Check("PASS", "MCP stdio", f"Protocol {protocol}. All {len(expected)} required tools are available.")
+
+
+def installation_checks(worktree: Path, database: Path, *, semantic: bool, mcp: bool) -> list[Check]:
+    git = check_git(worktree)
+    checks = [
+        Check("INFO", "Python", f"{platform.python_version()} on {platform.system()}"),
+        check_fts5(),
+        check_database(database),
+        git,
+    ]
+    if semantic:
+        checks.append(check_semantic())
+    if mcp:
+        if git.status == "PASS":
+            checks.append(check_mcp(worktree, database))
+        else:
+            checks.append(Check("FAIL", "MCP stdio", "Run from a Git worktree with Git available."))
+    return checks

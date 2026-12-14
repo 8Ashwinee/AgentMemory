@@ -26,6 +26,9 @@ Updated **2026-12-14**. Current development **Phase 3 — Intelligent and Reliab
 - Added a [reproducible MCP retrieval benchmark](research/retrieval-benchmark.md) for lexical, semantic and hybrid search. It measures labeled retrieval, abstention, isolation and empty versus populated vector-cache latency.
 - Added [relevance checks for semantic and hybrid search](semantic-search.md#when-no-candidate-qualifies). Weak semantic candidates are dropped before fusion, and identifier queries require a whole match in the requested scope.
 - Added [local installation diagnostics](diagnostics.md) for SQLite/FTS5, Git and optional CPU inference and MCP stdio health checks. The checks do not create a project database or change its records.
+- Added [agent-assisted setup](agent-setup.md) from the repository link. Setup checks the local runtime, registers MCP in the target worktree and verifies the saved entry. It preserves existing registrations and leaves client trust settings to the user.
+- Added [cross-platform CI and a clean Codex setup check](ci.md). The core suite and clean setup passed locally on Windows and Ubuntu under WSL. The manually triggered Linux job's real-model test commands also passed under WSL.
+- Prepared the [Codex source preview checklist](preview-release.md), [contributor guide](../CONTRIBUTING.md), and [removal guide](uninstall.md). The wheel and source archive both passed clean Windows installs, SQLite read/write, and MCP diagnostics. A locked dependency audit reported no known vulnerabilities in its results.
 
 To search an existing database:
 
@@ -64,9 +67,9 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Pending and gates
 
-- **Host and platform validation:** Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated decision and checkpoint calls are deferred. Linux and macOS tests and an automated cross-platform CI job are pending.
+- **Host and platform validation:** Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated decision and checkpoint calls are deferred. The first hosted CI run on Windows, Linux, and macOS is pending.
 - **Retrieval validation:** Run independent, larger fixtures for relevance and performance. Context budgeting, token savings and deduplication still need implementation or evaluation.
-- **Release preparation:** Verify the publishing name and clean installs, add contributor and uninstall guidance, complete the dependency and security review, and prepare demo material, PyPI distribution and GitHub Releases.
+- **Release preparation:** Verify clean artifact installs beyond Windows, confirm publishing-name eligibility, complete the manual security review, and prepare the demo, PyPI distribution and GitHub Releases.
 - **Ecosystem and product validation:** Cursor and other host integrations, user interviews, live competitor comparisons, dashboard and plugins remain pending.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
@@ -82,4 +85,4 @@ Closest competitors may match usability and quality. Explicit capture may be ski
 
 ## Next recommended actions
 
-Add Windows, Linux and macOS core test jobs and verify installation from a clean environment. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
+Verify the three hosted CI jobs and repeat the Codex handoff from a clean installation before preparing the source preview. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.

@@ -11,6 +11,7 @@ from mcp import Client, StdioServerParameters
 from typer.testing import CliRunner
 
 from agentmemory.cli import app
+from agentmemory.embedding_model import model_directory
 
 
 def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
@@ -39,12 +40,18 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
     git(primary, "worktree", "add", "--quiet", "--detach", str(linked))
     git(tmp_path, "clone", "--quiet", str(primary), str(independent))
 
+    server_env = None
+    if os.environ.get("AGENTMEMORY_TEST_SEMANTIC") == "1":
+        # The SDK forwards only selected inherited variables to stdio subprocesses.
+        server_env = {"AGENTMEMORY_MODEL_DIR": str(model_directory())}
+
     def client(worktree, *, mode="auto"):
         return Client(
             StdioServerParameters(
                 command=sys.executable,
                 args=["-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(db)],
                 cwd=tmp_path,
+                env=server_env,
             ),
             mode=mode,
             read_timeout_seconds=15,
