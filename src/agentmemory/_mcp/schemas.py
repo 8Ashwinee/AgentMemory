@@ -23,10 +23,17 @@ class GetRequest(ToolRequest):
     decision_id: Annotated[int, Field(ge=1, le=2**63 - 1)]
 
 
+ContextBudget = Annotated[int, Field(
+    ge=1024, le=32768, description="Maximum UTF-8 bytes for the memory response JSON.",
+)]
+DEFAULT_CONTEXT_BUDGET = 8192
+
+
 class SearchRequest(ToolRequest):
     query: Annotated[str, Field(min_length=1, max_length=512)]
     limit: Annotated[int, Field(ge=1, le=10)] = 5
     mode: Literal["lexical", "semantic", "hybrid"] = "lexical"
+    byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET
 
 
 SessionID = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -50,6 +57,7 @@ class CheckpointRequest(CheckpointContent):
 class ResumeRequest(ToolRequest):
     session_id: SessionID | None = None
     checkpoint_id: SessionID | None = None
+    byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET
 
 
 class CheckpointReceipt(BaseModel):
@@ -73,14 +81,21 @@ class DecisionResult(BaseModel):
     review_reasons: list[str] = Field(default_factory=list)
 
 
-class SearchResult(BaseModel):
+class DecisionListResult(BaseModel):
     decisions: list[DecisionResult]
+    omitted_decisions: int = Field(default=0, exclude_if=lambda count: count == 0)
+    omitted_review_decisions: int = Field(default=0, exclude_if=lambda count: count == 0)
 
 
-class ResumeResult(CheckpointReceipt):
+class SearchResult(DecisionListResult):
+    pass
+
+
+class ResumeResult(CheckpointReceipt, DecisionListResult):
     status: Literal["available", "needs_review"]
     untrusted_data: Literal[True] = True
-    checkpoint: CheckpointContent | None = None
     decisions: list[DecisionResult] = Field(default_factory=list)
+    checkpoint: CheckpointContent | None = None
+    checkpoint_omitted: bool = Field(default=False, exclude_if=lambda omitted: not omitted)
     unavailable_decision_ids: list[int] = Field(default_factory=list)
     review_reasons: list[str] = Field(default_factory=list)

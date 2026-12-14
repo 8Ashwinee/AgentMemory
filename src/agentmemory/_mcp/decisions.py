@@ -20,6 +20,7 @@ from ..storage import (
     get_decision_evidence,
     search_decisions,
 )
+from .context_budget import fit_context
 from .database import _read_database, _write_database
 from .review import _checkout, _decision_result
 from .schemas import DecisionResult, GetRequest, SearchRequest, SearchResult, StoreRequest, StoreResult
@@ -93,7 +94,7 @@ def register_decision_tools(
         read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False,
     ))
     def memory_search(request: SearchRequest) -> SearchResult:
-        """Search active decisions. Semantic and hybrid ranking may cache vectors locally."""
+        """Search active decisions within a byte budget. Semantic and hybrid ranking may cache vectors locally."""
         check_binding()
         try:
             with _read_database(database_path) as connection:
@@ -119,7 +120,8 @@ def register_decision_tools(
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not search the memory database.") from error
         checkout = _checkout(worktree) if any(evidence or peers for _, evidence, peers in matches) else None
-        return SearchResult(decisions=[
+        result = SearchResult(decisions=[
             _decision_result(row, evidence, checkout, peers=peers, body_limit=512)
             for row, evidence, peers in matches
         ])
+        return fit_context(result, request.byte_budget)

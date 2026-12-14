@@ -11,6 +11,7 @@ from ..database.store import find_git_project_id, register_git_project
 from ..evidence import DecisionEvidence, review_reasons
 from ..project import GitProject, ProjectResolutionError
 from ..storage import get_conflict_peers, get_decision, get_decision_evidence
+from .context_budget import fit_context
 from .database import _read_database, _write_database
 from .review import _checkout, _decision_result
 from .schemas import CheckpointContent, CheckpointReceipt, CheckpointRequest, ResumeRequest, ResumeResult
@@ -62,7 +63,7 @@ def register_session_tools(
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def session_resume(request: ResumeRequest) -> ResumeResult:
-        """Resume the latest checkpoint for a session or read a specific checkpoint."""
+        """Resume the latest or a specific checkpoint within a byte budget."""
         check_binding()
         if (request.session_id is None) == (request.checkpoint_id is None):
             raise ToolError("Provide exactly one of session_id or checkpoint_id.")
@@ -99,7 +100,7 @@ def register_session_tools(
                 reasons = review_reasons(checkout, DecisionEvidence(checkpoint.git_commit, ()))
             except ProjectResolutionError:
                 reasons = ["Checkpoint Git history could not be verified."]
-        return ResumeResult(
+        result = ResumeResult(
             session_id=checkpoint.session_id,
             checkpoint_id=checkpoint.checkpoint_id,
             git_commit=checkpoint.git_commit,
@@ -112,3 +113,4 @@ def register_session_tools(
             unavailable_decision_ids=[] if reasons else unavailable_ids,
             review_reasons=reasons,
         )
+        return fit_context(result, request.byte_budget)
