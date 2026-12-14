@@ -35,13 +35,15 @@ Each call takes one `request` object.
 
 | Tool | Example arguments | Results |
 | --- | --- | --- |
-| `memory_store` | `{"request":{"title":"Use SQLite","body":"Keep data local.","evidence_paths":["pyproject.toml"]}}` | Returns the new decision ID. Evidence paths are optional and relative to the bound directory. |
+| `memory_store` | `{"request":{"title":"Use SQLite","body":"Keep data local.","evidence_paths":["pyproject.toml"]}}` | Returns the saved decision ID. Evidence paths are optional and relative to the bound directory. |
 | `memory_get` | `{"request":{"decision_id":1}}` | Returns an active decision or review metadata. IDs outside the project receive the same response as missing IDs. |
 | `memory_search` | `{"request":{"query":"SQLite local","limit":5}}` | Returns ranked decisions and bounded excerpts. The default limit is five and the maximum is ten. |
 | `session_checkpoint` | `{"request":{"request_key":"handoff-01","objective":"Add the storage tests","completed":["Chose SQLite"],"remaining":["Run migration tests"],"decision_ids":[1]}}` | Saves a checkpoint and returns `session_id` and `checkpoint_id`. |
 | `session_resume` | `{"request":{"session_id":"<32-character session ID>"}}` | Returns the most recent checkpoint in that session. Pass `checkpoint_id` instead to open an earlier checkpoint. |
 
 Get, resume and lexical search open SQLite in read-only mode. Semantic and hybrid search may populate the local vector cache. The first successful decision or checkpoint write registers the Git project and creates the database if needed. Linked Git worktrees share records. An independent clone uses a separate identity even when its origin URL matches. A decision with stale or unavailable evidence is returned with `needs_review` and reasons. Its title and body are withheld from tool results. For explicit inspection, use the normal CLI.
+
+Repeating an exact save through `memory_store` or `agentmemory add` returns the earliest matching active decision ID in the project. The title and body must match exactly, and the normalized decision position, Git commit and evidence paths and hashes must match. Evidence path order is ignored. An archived match remains archived, and an exact save leaves existing revisions and checkpoints intact.
 
 To make a decision comparable, pass `decision_key` and `decision_value` together in the `memory_store` request. Active decisions with different values for the same key and valid evidence in the receiving worktree are marked `needs_review` in get, search, and resume results. The review reason identifies a competing decision by ID. Use the CLI to inspect and resolve [decision conflicts](decision-conflicts.md).
 

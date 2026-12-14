@@ -26,6 +26,12 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         """
+        CREATE INDEX IF NOT EXISTS decisions_project_title
+        ON decisions (project_id, title)
+        """
+    )
+    connection.execute(
+        """
         CREATE TABLE IF NOT EXISTS decision_id_floor (
             singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
             last_purged_id INTEGER NOT NULL CHECK (last_purged_id > 0)
