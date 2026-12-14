@@ -1,6 +1,10 @@
 # Install AgentMemory through your coding agent
 
-Open the Git project where you want to use AgentMemory in local Codex or Claude Code. Share the [AgentMemory repository link](https://github.com/emirhannavdar/AgentMemory) in that session to ask for installation. The agent can clone the source, install the locked environment, configure the target worktree and run the local diagnostics. Reload the project session and approve the local server if the client asks.
+Open the Git project where you want to use AgentMemory in local Codex or Claude Code. Ask the agent to install it from the repository. The agent can clone the source, install the locked environment, configure the target worktree and run the local diagnostics. Reload the project session and approve the local server if the client asks.
+
+```text
+Install AgentMemory in the current Git project from https://github.com/emirhannavdar/AgentMemory
+```
 
 ## Instructions for the coding agent
 
@@ -16,6 +20,10 @@ Open the Git project where you want to use AgentMemory in local Codex or Claude 
    The command uses the pinned project dependencies, runs the same checks as `doctor --mcp`, registers the local stdio command and checks that the configuration was saved. When the user explicitly requests local semantic or hybrid search, add `--extra semantic` before `agentmemory` and `--semantic` after `setup` to download and verify the optional model.
 
 5. Report the target worktree, the configured client and the diagnostic result. Ask the user to reload the project session and approve the server if prompted. When the tools are visible in the reloaded session, use `memory_search` to verify access without creating a test decision.
+
+### Codex sandbox approval
+
+Codex's default workspace policy protects `.codex` and Git's metadata. If `setup` reports that access was denied, request approval for the same project-scoped setup command through Codex's command approval flow. On supported clients, **Approve for me** can review that command automatically. After setup succeeds, run `agentmemory doctor --mcp` from the target worktree to verify the server. Keep existing trust and session-wide permissions in place. [Codex protected paths](https://learn.chatgpt.com/docs/agent-approvals-security#protected-paths-in-writable-roots) · [Codex automatic review](https://learn.chatgpt.com/docs/sandboxing/auto-review)
 
 ## What setup changes
 

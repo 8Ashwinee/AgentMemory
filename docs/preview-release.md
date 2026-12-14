@@ -33,3 +33,17 @@ uv run --locked --offline --no-sync python scripts/check_codex_handoff.py
 The script uses temporary worktrees, a temporary database and isolated Codex settings. It sends MCP tool calls directly through two fresh Codex processes, checks that changed Git evidence withholds the decision body, and verifies that a third process bound to an independent clone cannot read or resume the original memory. It starts no model turns. [Codex App Server](https://learn.chatgpt.com/docs/app-server)
 
 On Windows with Codex CLI `0.177.0-alpha.2.1` and AgentMemory based on `a7378aa`, the fresh-process handoff passed in 21.4 and 28.2 seconds in two runs, including setup of both project registrations. All checks used synthetic data. The authenticated, repository-link agent interaction in the release checklist remains a separate check.
+
+## Authenticated Windows preview attempt
+
+Tested the public revision `98b4278` on Windows with Codex CLI `0.177.0-alpha.2.1`, Python 3.12.15, a temporary Git project, isolated Codex settings and a fresh installation environment. A bare repository URL made Codex open the repository and ask what to do. An explicit install request let it clone the source and install the locked dependencies. The Windows workspace-write sandbox denied the subprocess pipe used by the MCP startup check and blocked writes to the project registration and Git's local ignore file.
+
+In the local terminal, the agent's checkout passed `setup --client codex` and `doctor --mcp` against the same target project, including all five tools. A separate clean installation reproduced those checks. Its saved registration pointed to the test checkout and database, and Git ignored the local configuration. Two fresh authenticated `codex exec` sessions used that AgentMemory MCP server. The first saved a decision and checkpoint. The second used `memory_get`, `memory_search` and `session_resume` and recovered the decision body, checkpoint objective and next action, and linked decision ID.
+
+The authenticated handoff passed with the verified registration. That run left agent-driven setup pending. The installation guide now includes a one-line prompt that states the install action.
+
+## Windows setup with command approval
+
+Retested the local candidate on Windows with Codex CLI `0.177.0-alpha.2.1`. The Windows diagnostic uses standard subprocess pipes for a real MCP initialize and tool-list exchange. Under the workspace-write sandbox, Codex installed the locked environment and `doctor --mcp` passed with all five tools. The initial setup was denied access to the protected project configuration.
+
+With Codex's **Approve for me** mode, Codex retried the one setup command through its approval flow. The retry exited successfully and created the target project's `.codex/config.toml`. Git ignored the file through `.git/info/exclude`. A fresh Codex session passed `doctor --mcp` and called `memory_search` through the registered server, which returned an empty list while the test database remained absent. Both the checkout and the approval settings were temporary. A separate MXC run with a scoped permission profile timed out during MCP handshake. The validated Windows path used the unelevated workspace sandbox with command-level review. [Codex automatic review](https://learn.chatgpt.com/docs/sandboxing/auto-review)
