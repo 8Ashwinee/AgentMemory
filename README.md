@@ -13,6 +13,10 @@ Local-first, persistent, and shared project memory for AI coding agents.
 
 ---
 
+## Start with Codex or Claude Code
+
+Open your target Git project in the local coding agent and share this repository link to install AgentMemory. The agent can install the locked environment, configure MCP for your worktree, and verify startup. [Agent setup guide](docs/agent-setup.md)
+
 ## Overview
 
 AI coding agents are changing the way developers build software.
@@ -228,7 +232,7 @@ Additional technologies may be introduced when justified by performance, reliabi
 - [ ] Demo GIF and video.
 - [ ] PyPI distribution.
 - [ ] GitHub Releases.
-- [ ] Contribution guidelines.
+- [x] Contribution guidelines.
 - [ ] Automated CI checks.
 - [ ] Security review.
 
@@ -278,7 +282,7 @@ Security limitations and the threat model will be documented as the project evol
 
 ## Contributing
 
-AgentMemory is being built as an open-source, community-driven project.
+See the [contribution guide](CONTRIBUTING.md) for local setup, tests and bug reports. The [removal guide](docs/uninstall.md) covers MCP registration and local data.
 
 Contributions are welcome, including:
 

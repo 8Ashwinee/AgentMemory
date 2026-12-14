@@ -4,6 +4,8 @@ AgentMemory exposes decision storage, retrieval, search and structured session h
 
 ## Start the server
 
+To have your coding agent install and register AgentMemory in a target worktree, start with the [agent setup guide](agent-setup.md). The instructions below cover manual configuration.
+
 From the AgentMemory source checkout, install the locked environment:
 
 ```powershell

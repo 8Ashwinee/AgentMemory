@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      semantic:
+        description: Also test the real local embedding model on Linux
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core and clean setup (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+      - name: Verify Git
+        run: git --version
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.12
+      - name: Run core tests
+        run: uv run --locked --offline --no-sync pytest -q -rs
+      - name: Verify clean Codex setup
+        run: uv run --locked --offline --no-sync python scripts/check_clean_install.py
+
+  semantic:
+    name: Real embedding model (Linux)
+    if: github.event_name == 'workflow_dispatch' && inputs.semantic
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+      - name: Install locked semantic dependencies
+        run: uv sync --locked --python 3.12 --extra semantic
+      - name: Download and verify pinned model
+        env:
+          AGENTMEMORY_MODEL_DIR: ${{ runner.temp }}/agentmemory-model
+        run: uv run --locked --no-sync agentmemory semantic-setup
+      - name: Test local inference and MCP retrieval
+        env:
+          AGENTMEMORY_MODEL_DIR: ${{ runner.temp }}/agentmemory-model
+          AGENTMEMORY_TEST_SEMANTIC: "1"
+        run: uv run --locked --offline --no-sync pytest -q -rs tests/test_semantic.py tests/test_mcp_server.py

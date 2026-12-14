@@ -4,11 +4,17 @@ version = "0.1.0"
 description = "Local project memory for coding agents."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "mcp==2.3.0",
     "pydantic>=2,<3",
     "typer",
 ]
+
+[project.urls]
+Repository = "https://github.com/emirhannavdar/AgentMemory"
+Issues = "https://github.com/emirhannavdar/AgentMemory/issues"
 
 [project.scripts]
 agentmemory = "agentmemory.cli:app"
@@ -22,11 +28,27 @@ semantic = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agentmemory"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/scripts",
+    "/benchmarks",
+    "/docs",
+    "/AGENTS.md",
+    "/CLAUDE.md",
+    "/CONTRIBUTING.md",
+    "/LICENSE",
+    "/README.md",
+    "/pyproject.toml",
+    "/uv.lock",
+]
 
 [dependency-groups]
 dev = ["pytest"]

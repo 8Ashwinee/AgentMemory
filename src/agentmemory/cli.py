@@ -5,6 +5,7 @@ from ._cli.decisions import add, get, history, update
 from ._cli.doctor import doctor
 from ._cli.lifecycle import archive, purge, unarchive
 from ._cli.search import conflicts, search, semantic_setup
+from ._cli.setup import setup
 
 app = typer.Typer()
 
@@ -16,6 +17,6 @@ def main() -> None:
 
 for command in (
     add, get, update, history, archive, unarchive, purge,
-    backup, restore, conflicts, semantic_setup, search, doctor,
+    backup, restore, conflicts, semantic_setup, search, doctor, setup,
 ):
     app.command()(command)

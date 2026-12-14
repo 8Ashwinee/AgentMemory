@@ -18,7 +18,7 @@ Planning baseline 2026-12-11. Delivery and performance targets are proposals. Th
 - **Dependencies:** Approval of Phase 0 and relevant ADRs, FTS5 on distributions and named Python/Git baselines.
 - **Acceptance:** One CLI writes, reads and updates fixture decisions with correct eligibility. Two processes preserve data under retries and contention. Recovery and deletion verified.
 - **Risks:** Path binding, permissions, FTS tokenization and SQLite busy behavior.
-- **Checklist:** [x] Scaffold and schema. [x] Implement scoped CLI. [x] Verify backup and purge on Windows. [ ] Verify Linux and macOS.
+- **Checklist:** [x] Scaffold and schema. [x] Implement scoped CLI. [x] Verify backup and purge locally on Windows and Ubuntu under WSL. [ ] Verify hosted CI on Windows, Linux, and macOS.
 
 ## Phase 2 — Agent Integration
 
