@@ -20,7 +20,7 @@ def memory(tmp_path, monkeypatch):
         def encode(self, texts):
             passages.extend(text for text in texts if text.startswith("passage:"))
             return [
-                (0, 1) if text.startswith("passage: Updated") else (1, 0)
+                (0, 1) if text.startswith(("passage: Updated", "query: updated")) else (1, 0)
                 for text in texts
             ]
 
@@ -79,7 +79,7 @@ def test_search_caches_vectors_and_update_and_purge_invalidate_only_the_target(m
 
     invoke("archive", "--id", "1")
     passages.clear()
-    assert "Updated" in invoke("search", "--semantic", "--archived", "--query", "design")
+    assert "Updated" in invoke("search", "--semantic", "--archived", "--query", "updated design")
     assert passages == []
     invoke("purge", "--id", "1", "--yes")
     assert _cache_rows(database) == [before[1], unrelated]

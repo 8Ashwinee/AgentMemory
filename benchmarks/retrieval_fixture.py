@@ -17,6 +17,7 @@ class Query:
     name: str
     text: str
     relevant: tuple[str, ...] = ()
+    expects_review: bool = False
 
 
 DECISIONS = {
@@ -56,8 +57,8 @@ QUERIES = (
     Query("turkish_backup", "Çalışan veritabanını kapatmadan nasıl yedekleyebilirim?", ("wal_backup",)),
     Query("credential_protection", "Keep passwords from ending up in saved notes", ("token_filter",)),
     Query("clone_isolation", "Do separate copies of one repository see each other's notes?", ("isolated_clones",)),
-    Query("stale_evidence", "RETENTION_POLICY", ()),
-    Query("conflicting_values", "REGION_POLICY", ()),
+    Query("stale_evidence", "RETENTION_POLICY", expects_review=True),
+    Query("conflicting_values", "REGION_POLICY", expects_review=True),
     Query("archived_hit", "RETIRED_FORMAT", ()),
     Query("foreign_hit", "OTHER_PROJECT_MARKER", ()),
     Query("no_match", "Thermal insulation for greenhouse windows", ()),

@@ -173,6 +173,11 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                         }})
                         assert not similar.is_error, similar.content
                         assert similar.structured_content["decisions"][0]["decision_id"] == decision_id
+                        unrelated = await consumer.call_tool("memory_search", {"request": {
+                            "query": "Thermal insulation for greenhouse windows", "mode": mode,
+                        }})
+                        assert not unrelated.is_error, unrelated.content
+                        assert unrelated.structured_content == {"decisions": []}
                     with closing(sqlite3.connect(db)) as connection:
                         assert connection.execute(
                             "SELECT decision_id, length(vector) FROM decision_embeddings"
@@ -216,7 +221,7 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                     }})
                     assert not conflicted_hybrid.is_error, conflicted_hybrid.content
                     hybrid_decisions = conflicted_hybrid.structured_content["decisions"]
-                    assert {item["decision_id"] for item in hybrid_decisions} == {decision_id, other_id}
+                    assert any(item["decision_id"] == decision_id for item in hybrid_decisions)
                     reviewed_decisions.append(next(
                         item for item in hybrid_decisions if item["decision_id"] == decision_id
                     ))

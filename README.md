@@ -89,7 +89,7 @@ Project knowledge will be stored in a local SQLite database and retrieved when r
 
 No mandatory cloud service. No mandatory paid API. No provider lock-in.
 
-## Planned Features
+## Feature Scope
 
 | Feature | Description |
 |---|---|
@@ -107,7 +107,7 @@ No mandatory cloud service. No mandatory paid API. No provider lock-in.
 | Secret Filtering | Help prevent sensitive information from being stored. |
 | Memory Dashboard | Inspect, manage, and organize project memories. |
 
-These features represent the planned scope of the project. Implementation status is tracked in the roadmap below.
+The roadmap below distinguishes available features from planned work.
 
 ## Design Principles
 
@@ -167,10 +167,11 @@ These are design goals, not claims of unique or completed functionality. Competi
 - Typer
 - uv
 - Pytest
-- GitHub Actions
+- ONNX Runtime for optional local semantic search
 
 ### Future Extensions
 
+- GitHub Actions for cross-platform checks
 - sqlite-vec
 - Sentence Transformers
 - FastAPI
@@ -182,40 +183,43 @@ Additional technologies may be introduced when justified by performance, reliabi
 
 ### Phase 0 — Research and Design
 
-- [ ] Analyze existing AI memory solutions.
-- [ ] Identify limitations and opportunities.
+- [x] Analyze existing AI memory solutions.
+- [x] Identify limitations and opportunities.
 - [ ] Validate project differentiation.
-- [ ] Review MCP and Agent Skills standards.
+- [x] Review MCP and Agent Skills standards.
 - [ ] Validate project and package naming.
-- [ ] Define the initial architecture.
-- [ ] Document architectural decisions.
+- [x] Define the initial architecture.
+- [x] Document proposed architectural decisions.
 
 ### Phase 1 — Memory Core
 
-- [ ] SQLite database schema.
-- [ ] Memory CRUD operations.
-- [ ] Project isolation.
-- [ ] SQLite FTS5 search.
-- [ ] Command-line interface.
-- [ ] Unit and integration tests.
+- [x] SQLite database schema.
+- [x] Decision CRUD, revision history, archiving, backup and restore.
+- [x] Project isolation.
+- [x] SQLite FTS5 search.
+- [x] Command-line interface and diagnostics.
+- [x] Core and integration tests on Windows.
+- [ ] Linux and macOS verification.
 
 ### Phase 2 — Agent Integration
 
-- [ ] MCP server.
-- [ ] Claude Code integration.
-- [ ] Codex integration.
-- [ ] Session persistence.
-- [ ] Session restoration.
-- [ ] Cross-agent memory sharing.
+- [x] MCP stdio server.
+- [ ] Authenticated Claude Code handoff.
+- [x] Live Codex handoff on Windows.
+- [x] Session persistence and restoration.
+- [x] Shared memory across Codex and the MCP SDK test client.
+- [ ] Validate handoff across additional coding agents.
 
 ### Phase 3 — Intelligent Memory
 
-- [ ] Local semantic search.
+- [x] Local semantic and hybrid search with a SQLite vector cache.
 - [ ] Memory prioritization.
 - [ ] Context optimization.
 - [ ] Memory deduplication.
-- [ ] Conflict detection.
-- [ ] Git integration.
+- [x] Decision conflict detection.
+- [x] Git and file evidence integration.
+- [x] Local retrieval benchmark fixture.
+- [ ] Independent and larger retrieval benchmarks.
 
 ### Phase 4 — Open Source Release
 
@@ -241,8 +245,8 @@ Additional technologies may be introduced when justified by performance, reliabi
 
 | Agent | Integration | Status |
 |---|---|---|
-| Claude Code | MCP | Planned |
-| OpenAI Codex | MCP | Planned |
+| Claude Code | MCP | Connection checked. Authenticated handoff pending. |
+| OpenAI Codex | MCP | Live read, write and resume verified on Windows |
 | Cursor | MCP | Planned |
 | Other MCP-compatible agents | MCP | Planned |
 
@@ -250,13 +254,9 @@ AgentMemory is designed to remain independent of any individual AI provider.
 
 ## Project Status
 
-AgentMemory is currently in the early research and architecture design phase.
+AgentMemory has a working local CLI and MCP stdio server. The SQLite core, worktree isolation, decision evidence, checkpoints, and optional semantic and hybrid search have been exercised on Windows. The project is preparing for a first public release, with cross-platform checks and additional host validation pending. [Detailed project status](docs/PROJECT_STATUS.md)
 
-A stable public release is not yet available.
-
-The initial development milestone is a lightweight local memory core with project isolation, full-text search, and a command-line interface.
-
-Installation instructions and usage examples will be published as the implementation becomes available.
+Install from a source checkout with `uv sync --locked`, then run `uv run agentmemory doctor`. [Installation diagnostics](docs/diagnostics.md) · [MCP setup](docs/MCP.md) · [Search guide](docs/semantic-search.md)
 
 ## Security and Privacy
 

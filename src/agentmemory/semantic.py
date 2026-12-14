@@ -1,6 +1,7 @@
 import hashlib
 import heapq
 import math
+import re
 import sqlite3
 import struct
 from contextlib import closing
@@ -21,6 +22,9 @@ from .storage import (
 MAX_DOCUMENT_CHARACTERS = 8192
 BATCH_SIZE = 16
 RRF_RANK_CONSTANT = 60
+MIN_SEMANTIC_SIMILARITY = 0.792
+SEMANTIC_TOP_SCORE_MARGIN = 0.035
+_IDENTIFIER = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)+", re.IGNORECASE | re.ASCII)
 # Bump the format version when passage preparation or vector encoding changes.
 EMBEDDING_MODEL_KEY = f"multilingual-e5-small:{MODEL_REVISION}:v1:{MAX_DOCUMENT_CHARACTERS}"
 
@@ -67,11 +71,15 @@ def _rank_semantic(
                     fresh.append((*document, CachedEmbedding(fingerprint, packed)))
                     yield score, document
 
-    ranked = [
-        document
-        for _, document in heapq.nlargest(limit, scored_documents(), key=lambda item: (item[0], -item[1][0]))
-    ]
-    return ranked, fresh
+    ranked = heapq.nlargest(limit, scored_documents(), key=lambda item: (item[0], -item[1][0]))
+    if not ranked:
+        return [], fresh
+    minimum = max(MIN_SEMANTIC_SIMILARITY, ranked[0][0] - SEMANTIC_TOP_SCORE_MARGIN)
+    return [document for score, document in ranked if score >= minimum], fresh
+
+
+def _matches_identifier(pattern: re.Pattern[str], title: str, body: str) -> bool:
+    return pattern.search(title) is not None or pattern.search(body) is not None
 
 
 def _fuse_rankings(lexical: list[SearchDocument], semantic: list[SearchDocument]) -> list[SearchDocument]:
@@ -103,12 +111,18 @@ def semantic_search(
 
     candidate_limit = min(100, max(20, 4 * limit)) if hybrid else limit
     lexical: list[SearchDocument] = []
+    identifier = None
+    if _IDENTIFIER.fullmatch(query):
+        identifier = re.compile(rf"(?<!\w){re.escape(query)}(?!\w)", re.IGNORECASE)
+
     database = database.resolve()
     db_uri = f"{database.as_uri()}?mode=ro"
     with closing(sqlite3.connect(db_uri, uri=True)) as connection:
         connection.execute("BEGIN")
         documents = list_search_documents(connection, project_id, archived=archived)
         if not documents:
+            return []
+        if identifier and not any(_matches_identifier(identifier, title, body) for _, title, body in documents):
             return []
         cached = read_embeddings(connection, project_id, EMBEDDING_MODEL_KEY)
         if hybrid:
@@ -118,6 +132,7 @@ def semantic_search(
                     connection, project_id=project_id, query=query, limit=candidate_limit,
                     archived=archived, strict_query=False,
                 )
+                if identifier is None or _matches_identifier(identifier, str(row["title"]), str(row["body"]))
             ]
 
     ranked, fresh = _rank_semantic(documents, query, candidate_limit, cached)

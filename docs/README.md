@@ -6,6 +6,7 @@ Phase 0 research and design, as of 2026-12-11. Architectural designs and decisio
 
 - [Project status](PROJECT_STATUS.md)
 - [MCP stdio setup and tools](MCP.md)
+- [Local installation diagnostics](diagnostics.md)
 - [Decision revisions, archiving and deletion](decision-revisions.md)
 - [Decision conflict review](decision-conflicts.md)
 - [Local semantic and hybrid search](semantic-search.md)

@@ -1,6 +1,6 @@
 # Project status
 
-Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
+Updated **2026-12-14**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
 ## Completed
 
@@ -24,6 +24,8 @@ Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 - Split CLI command groups and MCP tool handlers into internal modules. The existing CLI and MCP entry points, command output and tool schemas were checked against the pre-refactor behavior.
 - Added a [local SQLite vector cache](semantic-search.md#sqlite-vector-cache) for semantic and hybrid search. Text edits invalidate vectors in the same transaction, purge removes them and a later search computes missing vectors.
 - Added a [reproducible MCP retrieval benchmark](research/retrieval-benchmark.md) for lexical, semantic and hybrid search. It measures labeled retrieval, abstention, isolation and empty versus populated vector-cache latency.
+- Added [relevance checks for semantic and hybrid search](semantic-search.md#when-no-candidate-qualifies). Weak semantic candidates are dropped before fusion, and identifier queries require a whole match in the requested scope.
+- Added [local installation diagnostics](diagnostics.md) for SQLite/FTS5, Git and optional CPU inference and MCP stdio health checks. The checks do not create a project database or change its records.
 
 To search an existing database:
 
@@ -62,8 +64,10 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Pending and gates
 
-- **In progress:** Phase 2. Claude Code passed its MCP connection check, and authenticated tool calls are deferred.
-- **Pending validation:** live competitor fixture, user interviews, exact host compatibility, performance at larger scales and release name eligibility.
+- **Host and platform validation:** Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated decision and checkpoint calls are deferred. Linux and macOS tests and an automated cross-platform CI job are pending.
+- **Retrieval validation:** Run independent, larger fixtures for relevance and performance. Context budgeting, token savings and deduplication still need implementation or evaluation.
+- **Release preparation:** Verify the publishing name and clean installs, add contributor and uninstall guidance, complete the dependency and security review, and prepare demo material, PyPI distribution and GitHub Releases.
+- **Ecosystem and product validation:** Cursor and other host integrations, user interviews, live competitor comparisons, dashboard and plugins remain pending.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
 ## Decisions
@@ -78,4 +82,4 @@ Closest competitors may match usability and quality. Explicit capture may be ski
 
 ## Next recommended actions
 
-Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
+Add Windows, Linux and macOS core test jobs and verify installation from a clean environment. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
