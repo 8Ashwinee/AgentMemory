@@ -5,9 +5,12 @@ import sys
 
 import pytest
 from mcp import Client, StdioServerParameters
+from typer.testing import CliRunner
+
+from agentmemory.cli import app
 
 
-def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd):
+def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
     if shutil.which("git") is None:
         pytest.skip("Git is required for the MCP worktree integration test.")
 
@@ -202,6 +205,22 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd):
                 assert incompatible.structured_content["status"] == "needs_review"
                 assert incompatible.structured_content["checkpoint"] is None
                 assert "outside the current Git history" in incompatible.structured_content["review_reasons"][0]
+
+            with monkeypatch.context() as test_env:
+                test_env.chdir(primary)
+                purged = CliRunner().invoke(
+                    app, ["purge", "--db", str(db), "--id", str(decision_id), "--yes"]
+                )
+            assert purged.exit_code == 0, purged.output
+            replacement = await producer.call_tool("memory_store", {"request": {
+                "title": "New decision", "body": "A separate record.",
+            }})
+            assert replacement.structured_content["decision_id"] > decision_id
+            restored = await resume(producer, session_id=session_id)
+            handoff = restored.structured_content
+            assert handoff["status"] == "available"
+            assert handoff["decisions"] == []
+            assert handoff["unavailable_decision_ids"] == [decision_id]
 
     async def exercise_with_timeout():
         async with asyncio.timeout(60):
