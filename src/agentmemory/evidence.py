@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .project import ProjectResolutionError, run_git
+from .secret_filter import SecretDetectedError, reject_credential_path
 
 MAX_EVIDENCE_BYTES = 4 * 1024 * 1024
 MAX_EVIDENCE_FILES = 8
@@ -80,10 +81,14 @@ def capture_evidence(directory: Path, paths: list[Path]) -> DecisionEvidence:
     files = {}
     for path in paths:
         try:
+            reject_credential_path(path)
             if path.anchor or ".." in path.parts:
                 raise ValueError("Pass a relative evidence path without parent traversal.")
             relative_path = (directory.resolve() / path).relative_to(checkout.root)
+            reject_credential_path(relative_path)
             files[relative_path.as_posix()] = _fingerprint(checkout.root, relative_path)
+        except SecretDetectedError:
+            raise
         except (OSError, RuntimeError, ValueError) as error:
             raise ValueError(f"Cannot capture evidence from {str(path)!r}.") from error
     return DecisionEvidence(checkout.commit, tuple(files.items()))

@@ -19,6 +19,7 @@ from .project import (
     default_database_path,
     resolve_git_project,
 )
+from .secret_filter import SecretDetectedError
 from .storage import (
     RevisionConflictError,
     add_decision,
@@ -143,6 +144,9 @@ def add(
                     body=body,
                     evidence=captured_evidence,
                 )
+    except SecretDetectedError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
     except (OSError, sqlite3.Error) as error:
         typer.echo("Could not save the decision to the memory database.", err=True)
         raise typer.Exit(code=1) from error
@@ -219,6 +223,9 @@ def update(
                 evidence=captured_evidence,
                 expected_revision=expected_revision,
             )
+    except SecretDetectedError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
     except RevisionConflictError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=1) from error

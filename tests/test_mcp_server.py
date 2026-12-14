@@ -7,7 +7,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 
 
-def test_mcp_stdio_decisions_across_worktrees(tmp_path):
+def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd):
     if shutil.which("git") is None:
         pytest.skip("Git is required for the MCP worktree integration test.")
 
@@ -18,10 +18,12 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
     linked = tmp_path / "linked checkout"
     independent = tmp_path / "independent clone"
     db = tmp_path / "shared memory.sqlite3"
+    synthetic_secret = "ghp_" + "SampleCredential" * 3
     primary.mkdir()
     git(primary, "init", "--quiet")
     source = primary / "storage.txt"
     source.write_text("original evidence", encoding="utf-8")
+    (primary / ".env.local").write_text("PUBLIC_OPTION=demo", encoding="utf-8")
     git(primary, "add", "--", source.name)
     git(
         primary, "-c", "user.name=AgentMemory Test", "-c", "user.email=mcp@example.invalid",
@@ -81,6 +83,29 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
             assert not saved.is_error
             decision_id = saved.structured_content["decision_id"]
 
+            forbidden_store = await producer.call_tool("memory_store", {"request": {
+                "title": "Synthetic credential sample",
+                "body": synthetic_secret,
+            }})
+            assert forbidden_store.is_error
+            assert "Potential secret detected." in forbidden_store.content[0].text
+            assert synthetic_secret not in forbidden_store.content[0].text
+            invalid_secret = await producer.call_tool("memory_store", {"request": {
+                "title": synthetic_secret + "x" * 300,
+                "body": "The credential appears in an oversized title.",
+            }})
+            assert invalid_secret.is_error
+            assert "Invalid tool arguments." in invalid_secret.content[0].text
+            assert synthetic_secret[:20] not in invalid_secret.content[0].text
+            forbidden_file = await producer.call_tool("memory_store", {"request": {
+                "title": "Attempt to reference a credential file",
+                "body": "Synthetic evidence check",
+                "evidence_paths": [".env.local"],
+            }})
+            assert forbidden_file.is_error
+            assert "Credential files cannot be used as evidence." in forbidden_file.content[0].text
+            assert ".env.local" not in forbidden_file.content[0].text
+
             async def save_checkpoint(**request):
                 return await producer.call_tool("session_checkpoint", {"request": request})
 
@@ -97,6 +122,10 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
             }
             invalid = await save_checkpoint(**{**checkpoint, "decision_ids": [999]})
             assert invalid.is_error
+            rejected_checkpoint = await save_checkpoint(**{**checkpoint, "blockers": [synthetic_secret]})
+            assert rejected_checkpoint.is_error
+            assert "Potential secret detected." in rejected_checkpoint.content[0].text
+            assert synthetic_secret not in rejected_checkpoint.content[0].text
             saved_checkpoint = await save_checkpoint(**checkpoint)
             assert not saved_checkpoint.is_error
             receipt = saved_checkpoint.structured_content
@@ -179,3 +208,6 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
             await exercise()
 
     asyncio.run(exercise_with_timeout())
+    output = capfd.readouterr()
+    assert synthetic_secret[:20] not in output.out + output.err
+    assert synthetic_secret.encode() not in db.read_bytes()
