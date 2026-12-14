@@ -6,6 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agentmemory import diagnostics
+from agentmemory._mcp.stdio_probe import probe_legacy_stdio
 from agentmemory.cli import app
 from agentmemory.embedding_model import SemanticSearchError
 from agentmemory.project import run_git
@@ -80,4 +81,16 @@ def test_doctor_checks_real_mcp_handshake_without_creating_a_database(tmp_path, 
     assert result.exit_code == 0, result.output
     assert "[PASS] Git" in result.output
     assert "[PASS] MCP stdio" in result.output and "5 required tools" in result.output
+    assert not database.exists()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="The MCP handshake requires Git.")
+def test_ordinary_subprocess_pipes_negotiate_mcp_without_creating_a_database(tmp_path):
+    run_git(tmp_path, "init", "--quiet").check_returncode()
+    database = tmp_path / "new.sqlite3"
+
+    version, tools = probe_legacy_stdio(tmp_path, database)
+
+    assert version == "2025-11-25"
+    assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"}
     assert not database.exists()

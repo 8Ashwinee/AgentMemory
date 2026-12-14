@@ -127,6 +127,11 @@ def register_client(
         _save_config(path, original, updated)
         if _server_config(client, _read_config(path), command, args) is not None:
             raise SetupError("The client configuration could not be verified after writing.")
+    except PermissionError as error:
+        raise SetupError(
+            f"Write access to the local {relative} registration or Git exclude file was denied. "
+            "Use the coding client's approval flow for the setup command, then retry."
+        ) from error
     except (OSError, RuntimeError, ValueError, ProjectResolutionError) as error:
         raise SetupError(f"Could not safely configure {relative}. Check its format and permissions.") from error
     return path, True

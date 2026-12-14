@@ -106,7 +106,13 @@ async def _probe_mcp(worktree: Path, database: Path) -> tuple[str, set[str]]:
 
 def check_mcp(worktree: Path, database: Path) -> Check:
     try:
-        protocol, tools = asyncio.run(_probe_mcp(worktree, database.resolve()))
+        database = database.resolve()
+        if sys.platform == "win32":
+            from ._mcp.stdio_probe import probe_legacy_stdio
+
+            protocol, tools = probe_legacy_stdio(worktree, database)
+        else:
+            protocol, tools = asyncio.run(_probe_mcp(worktree, database))
     except Exception:
         return Check("FAIL", "MCP stdio", "Local server handshake failed. Check the worktree and Python environment.")
     expected = {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"}

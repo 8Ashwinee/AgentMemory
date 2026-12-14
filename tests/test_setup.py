@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from agentmemory._cli import setup as setup_cli
 from agentmemory.cli import app
+from agentmemory import client_config
 from agentmemory.client_config import CONFIG_PATHS
 from agentmemory.project import run_git
 
@@ -107,3 +108,21 @@ def test_setup_preserves_tracked_client_configuration(tmp_path, monkeypatch):
     assert result.exit_code == 1
     assert "tracked by Git" in result.output
     assert config.read_bytes() == b"# Shared configuration\n"
+
+
+def test_setup_reports_denied_registration_without_creating_config(tmp_path, monkeypatch):
+    root = init_worktree(tmp_path / "target")
+    config = root / CONFIG_PATHS["codex"]
+    monkeypatch.setattr(setup_cli, "installation_checks", lambda *args, **kwargs: [])
+
+    def deny_write(*args):
+        raise PermissionError
+
+    monkeypatch.setattr(client_config, "_exclude_local_config", deny_write)
+
+    result = CliRunner().invoke(app, ["setup", "--client", "codex", "--worktree", str(root)])
+
+    assert result.exit_code == 1
+    assert ".codex/config.toml" in result.output
+    assert "approval flow for the setup command" in result.output
+    assert not config.exists()

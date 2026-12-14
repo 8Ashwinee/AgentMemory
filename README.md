@@ -15,7 +15,7 @@ Local-first, persistent, and shared project memory for AI coding agents.
 
 ## Start with Codex or Claude Code
 
-Open your target Git project in the local coding agent and share this repository link to install AgentMemory. The agent can install the locked environment, configure MCP for your worktree, and verify startup. [Agent setup guide](docs/agent-setup.md)
+Open your target Git project in the local coding agent and ask it to install AgentMemory from this repository. The agent can install the locked environment, configure MCP for your worktree, and verify startup. [Agent setup guide](docs/agent-setup.md)
 
 ## Overview
 

@@ -11,4 +11,6 @@ The default checks run a real FTS5 query in memory, inspect the selected SQLite 
 
 Use `--semantic` to verify the installed model files and run a short CPU inference. Set up the optional dependencies and model files first using the [local search guide](semantic-search.md). Use `--mcp` to launch the server in the current worktree, complete a local stdio handshake and verify the five required tools. The probe checks the local server independently of any coding-agent account.
 
+On Windows the probe uses standard subprocess pipes and the MCP `2025-11-25` handshake. This keeps the check available in Windows sandboxes that restrict the pipe creation used by asyncio.
+
 Diagnostic runs do not download the model, create a database, migrate its schema or write decisions. A failed required check produces exit status 1. Informational messages and Git warnings leave the exit status at 0. Git is required when `--mcp` is selected.
