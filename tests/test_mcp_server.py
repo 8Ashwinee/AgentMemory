@@ -47,10 +47,14 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
             assert producer.protocol_version == "2026-07-28"
             listing = await producer.list_tools()
             tools = {tool.name: tool for tool in listing.tools}
-            assert set(tools) == {"memory_store", "memory_get", "memory_search"}
+            assert set(tools) == {
+                "memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"
+            }
             assert tools["memory_get"].annotations.read_only_hint is True
             assert tools["memory_search"].annotations.read_only_hint is True
             assert tools["memory_store"].annotations.read_only_hint is False
+            assert tools["session_checkpoint"].annotations.idempotent_hint is True
+            assert tools["session_resume"].annotations.read_only_hint is True
 
             empty = await producer.call_tool("memory_search", {"request": {"query": "SQLite"}})
             missing = await producer.call_tool("memory_get", {"request": {"decision_id": 1}})
@@ -77,6 +81,38 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
             assert not saved.is_error
             decision_id = saved.structured_content["decision_id"]
 
+            async def save_checkpoint(**request):
+                return await producer.call_tool("session_checkpoint", {"request": request})
+
+            async def resume(client, **request):
+                return await client.call_tool("session_resume", {"request": request})
+
+            checkpoint = {
+                "request_key": "test-first-checkpoint",
+                "objective": "Continue the storage refactor",
+                "completed": ["Chose local storage"],
+                "remaining": ["Add the migration test"],
+                "blockers": ["Fixture still needed"],
+                "decision_ids": [decision_id],
+            }
+            invalid = await save_checkpoint(**{**checkpoint, "decision_ids": [999]})
+            assert invalid.is_error
+            saved_checkpoint = await save_checkpoint(**checkpoint)
+            assert not saved_checkpoint.is_error
+            receipt = saved_checkpoint.structured_content
+            session_id = receipt["session_id"]
+            checkpoint_id = receipt["checkpoint_id"]
+            retried = await save_checkpoint(**checkpoint)
+            assert retried.structured_content == receipt
+            conflict = await save_checkpoint(**{**checkpoint, "objective": "Different objective"})
+            assert conflict.is_error and "already used" in conflict.content[0].text
+
+            latest = await save_checkpoint(**{
+                **checkpoint, "request_key": "test-second-checkpoint", "session_id": session_id,
+                "remaining": ["Run the migration test"],
+            })
+            assert latest.structured_content["checkpoint_id"] != checkpoint_id
+
             async with client(linked, mode="legacy") as consumer:
                 assert consumer.protocol_version.startswith("2025-")
                 found = await consumer.call_tool(
@@ -90,12 +126,26 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
                     "memory_search", {"request": {"query": "SQLite locally", "limit": 1}}
                 )
                 assert matches.structured_content["decisions"][0]["decision_id"] == decision_id
+                restored = await resume(consumer, session_id=session_id)
+                assert not restored.is_error
+                handoff = restored.structured_content
+                assert handoff["status"] == "available"
+                assert handoff["untrusted_data"] is True
+                assert handoff["checkpoint_id"] == latest.structured_content["checkpoint_id"]
+                assert handoff["checkpoint"]["remaining"] == ["Run the migration test"]
+                assert handoff["decisions"][0]["body"] == "Store decisions locally."
+                first = await resume(consumer, checkpoint_id=checkpoint_id)
+                assert first.structured_content["checkpoint"]["remaining"] == ["Add the migration test"]
 
             async with client(independent) as other:
                 missing = await other.call_tool("memory_get", {"request": {"decision_id": decision_id}})
                 matches = await other.call_tool("memory_search", {"request": {"query": "SQLite"}})
                 assert missing.is_error and missing.content[0].text == missing_message
                 assert matches.structured_content == {"decisions": []}
+                hidden = await resume(other, session_id=session_id)
+                assert hidden.is_error and hidden.content[0].text.endswith("Checkpoint not found.")
+                hidden = await resume(other, checkpoint_id=checkpoint_id)
+                assert hidden.is_error and hidden.content[0].text.endswith("Checkpoint not found.")
 
             source.write_text("changed evidence", encoding="utf-8")
             stale = await producer.call_tool("memory_get", {"request": {"decision_id": decision_id}})
@@ -104,6 +154,25 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path):
                 assert item["status"] == "needs_review"
                 assert "Source file changed" in item["review_reasons"][0]
                 assert item.get("title") is None and item.get("body") is None
+            stale_handoff = await resume(producer, session_id=session_id)
+            assert stale_handoff.structured_content["status"] == "available"
+            linked_decision = stale_handoff.structured_content["decisions"][0]
+            assert linked_decision["status"] == "needs_review" and linked_decision["body"] is None
+
+            git(
+                primary, "-c", "user.name=AgentMemory Test", "-c", "user.email=mcp@example.invalid",
+                "-c", "commit.gpgsign=false", "-c", "core.hooksPath=missing-hooks",
+                "commit", "--quiet", "--allow-empty", "-m", "Advance primary",
+            )
+            newer = await save_checkpoint(**{
+                **checkpoint, "request_key": "test-newer-history", "session_id": session_id,
+            })
+            assert not newer.is_error
+            async with client(linked) as consumer:
+                incompatible = await resume(consumer, session_id=session_id)
+                assert incompatible.structured_content["status"] == "needs_review"
+                assert incompatible.structured_content["checkpoint"] is None
+                assert "outside the current Git history" in incompatible.structured_content["review_reasons"][0]
 
     async def exercise_with_timeout():
         async with asyncio.timeout(60):

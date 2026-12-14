@@ -1,6 +1,6 @@
 # MCP stdio server
 
-AgentMemory exposes decision storage, retrieval and search through the official Python MCP SDK. The host launches one local process bound to a Git worktree. Tool calls use the same SQLite database and Git project identity as the CLI.
+AgentMemory exposes decision storage, retrieval, search and structured session handoff through the official Python MCP SDK. The host launches one local process bound to a Git worktree. Tool calls use the same SQLite database and Git project identity as the CLI.
 
 ## Start the server
 
@@ -34,7 +34,11 @@ Each call takes one `request` object.
 | `memory_store` | `{"request":{"title":"Use SQLite","body":"Keep data local.","evidence_paths":["pyproject.toml"]}}` | Returns the new decision ID. Evidence paths are optional and relative to the bound directory. |
 | `memory_get` | `{"request":{"decision_id":1}}` | Returns an active decision or review metadata. IDs outside the project receive the same response as missing IDs. |
 | `memory_search` | `{"request":{"query":"SQLite local","limit":5}}` | Returns ranked decisions and bounded excerpts. The default limit is five and the maximum is ten. |
+| `session_checkpoint` | `{"request":{"request_key":"handoff-01","objective":"Add the storage tests","completed":["Chose SQLite"],"remaining":["Run migration tests"],"decision_ids":[1]}}` | Saves a checkpoint and returns `session_id` and `checkpoint_id`. |
+| `session_resume` | `{"request":{"session_id":"<32-character session ID>"}}` | Returns the most recent checkpoint in that session. Pass `checkpoint_id` instead to open an earlier checkpoint. |
 
-Read tools open SQLite in read-only mode. The first successful store registers the Git project and creates the database if needed. Linked Git worktrees share records. An independent clone uses a separate identity even when its origin URL matches. A decision with stale or unavailable evidence is returned with `needs_review` and reasons. Its title and body are withheld from tool results. For explicit inspection, use the normal CLI.
+Read tools open SQLite in read-only mode. The first successful write registers the Git project and creates the database if needed. Linked Git worktrees share records. An independent clone uses a separate identity even when its origin URL matches. A decision with stale or unavailable evidence is returned with `needs_review` and reasons. Its title and body are withheld from tool results. For explicit inspection, use the normal CLI.
 
-The test suite launches an actual stdio subprocess using the official SDK client and exercises both discovery-based and legacy initialization. Claude Code and Codex still need live host verification.
+Use a new `request_key` for each checkpoint. If a call must be retried, send the same key with the same request to receive the same IDs. Include a prior `session_id` to append a checkpoint to that session. Keep handoff notes short and deliberately select any decision IDs to include. Resume returns saved notes and the current status of the linked decisions. It flags a checkpoint for review and withholds its notes if the recorded commit cannot be established as part of the receiving checkout's history.
+
+The test suite launches an actual stdio subprocess using the official SDK client and exercises both discovery-based and legacy initialization. Live Codex sessions read and wrote decisions through MCP. Codex also resumed an SDK-written checkpoint and appended a new one; the SDK then recovered both the latest checkpoint and the original. These Windows checks used temporary databases. Claude Code reported a connected server; calls from an authenticated Claude Code session are deferred.

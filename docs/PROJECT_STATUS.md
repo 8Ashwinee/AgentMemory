@@ -12,6 +12,8 @@ Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 - Added automatic Git project identity to the CLI. Linked worktrees share one project ID and independent clones have separate IDs, including clones of the same origin.
 - Added Git and file evidence for decisions, with read-time review reasons and evidence preserved in revision history.
 - Added a local [MCP stdio server](MCP.md) for decision storage, retrieval and search in a startup-bound Git worktree. The official SDK client is exercised over stdio in both protocol modes.
+- Verified live Codex decision transfer in both directions with the local MCP SDK client. The CLI also read and searched a decision stored by Codex. The Windows integration checks used temporary databases.
+- Added project-scoped session checkpoints and resume to [MCP stdio](MCP.md). Checkpoint retries reuse the original IDs, and resume reports incompatible Git history and stale linked decisions. A live Codex session resumed an SDK-written checkpoint and appended a new one that the SDK then recovered.
 
 To search an existing database:
 
@@ -50,7 +52,7 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Pending and gates
 
-- **In progress:** Phase 2. Live Claude Code and Codex compatibility checks and session handoff are pending.
+- **In progress:** Phase 2. Claude Code passed its MCP connection check, and authenticated tool calls are deferred.
 - **Pending validation:** live competitor fixture, user interviews, exact host compatibility, reproducible performance measurements and release name eligibility.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
@@ -66,4 +68,4 @@ Closest competitors may match usability and quality. Explicit capture may be ski
 
 ## Next recommended actions
 
-Validate the MCP tools in live Claude Code and Codex sessions, then add and validate session handoff. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
+Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
