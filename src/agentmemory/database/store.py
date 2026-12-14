@@ -24,6 +24,24 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
         ON decisions (project_id, id)
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS decision_id_floor (
+            singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+            last_purged_id INTEGER NOT NULL CHECK (last_purged_id > 0)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS decisions_prevent_purged_id_reuse
+        AFTER INSERT ON decisions
+        WHEN new.id <= (SELECT last_purged_id FROM decision_id_floor WHERE singleton = 1)
+        BEGIN
+            SELECT RAISE(ABORT, 'Decision ID is reserved by purge history');
+        END
+        """
+    )
 
     connection.execute(
         """
@@ -138,8 +156,14 @@ def createDecision(
 ):
     cursor = connection.execute(
         """
-        INSERT INTO decisions (project_id, title, body)
-        VALUES (?, ?, ?)
+        INSERT INTO decisions (id, project_id, title, body)
+        VALUES (
+            MAX(
+                COALESCE((SELECT MAX(id) FROM decisions), 0),
+                COALESCE((SELECT last_purged_id FROM decision_id_floor WHERE singleton = 1), 0)
+            ) + 1,
+            ?, ?, ?
+        )
         """,
         (project_id, title, body),
     )

@@ -238,6 +238,40 @@ def archive_decision(
                 raise LookupError("Decision not found.")
 
 
+def purge_decision(
+    connection: sqlite3.Connection,
+    *,
+    project_id: str,
+    decision_id: int,
+) -> None:
+    """Permanently remove a decision and its dependent rows in one transaction."""
+    scope = (project_id, decision_id)
+    with connection:
+        reserved = connection.execute(
+            """
+            INSERT INTO decision_id_floor (singleton, last_purged_id)
+            SELECT 1, id FROM decisions
+            WHERE project_id = ? AND id = ?
+            ON CONFLICT(singleton) DO UPDATE
+            SET last_purged_id = MAX(decision_id_floor.last_purged_id, excluded.last_purged_id)
+            """,
+            scope,
+        )
+        if reserved.rowcount == 0:
+            raise LookupError("Decision not found.")
+
+        connection.execute(
+            "DELETE FROM decision_evidence WHERE project_id = ? AND decision_id = ?", scope
+        )
+        connection.execute(
+            "DELETE FROM decision_revisions WHERE project_id = ? AND decision_id = ?", scope
+        )
+        connection.execute(
+            "DELETE FROM decision_archives WHERE project_id = ? AND decision_id = ?", scope
+        )
+        connection.execute("DELETE FROM decisions WHERE project_id = ? AND id = ?", scope)
+
+
 def search_decisions(
     connection: sqlite3.Connection,
     *,

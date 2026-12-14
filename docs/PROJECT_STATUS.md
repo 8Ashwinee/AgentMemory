@@ -15,6 +15,7 @@ Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 - Verified live Codex decision transfer in both directions with the local MCP SDK client. The CLI also read and searched a decision stored by Codex. The Windows integration checks used temporary databases.
 - Added project-scoped session checkpoints and resume to [MCP stdio](MCP.md). Checkpoint retries reuse the original IDs, and resume reports incompatible Git history and stale linked decisions. A live Codex session resumed an SDK-written checkpoint and appended a new one that the SDK then recovered.
 - Added local pre-write credential checks for decisions, edits, checkpoint notes and evidence paths. CLI and stdio tests use synthetic credentials and check that rejected values stay out of responses, logs and the database.
+- Added project-scoped CLI purge with explicit confirmation. It removes the decision, history, evidence and search entries in one transaction. Checkpoint links to removed decisions report them as unavailable.
 
 To search an existing database:
 

@@ -28,6 +28,7 @@ from .storage import (
     get_decision_evidence,
     initialize_storage,
     list_decision_revisions,
+    purge_decision,
     search_decisions,
     update_decision,
 )
@@ -306,6 +307,35 @@ def archive(
         raise typer.Exit(code=1)
 
     typer.echo(f"Archived decision {decision_id}")
+
+
+@app.command()
+def purge(
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
+    decision_id: int = typer.Option(..., "--id", min=1, max=2**63 - 1, help="Decision ID."),
+    yes: bool = typer.Option(False, "--yes", help="Confirm permanent deletion."),
+) -> None:
+    """Permanently delete a decision and its history."""
+    if not yes:
+        typer.echo("Permanent deletion requires --yes.", err=True)
+        raise typer.Exit(code=2)
+
+    scope = _project_scope(project)
+    db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=rw"
+    try:
+        with closing(sqlite3.connect(db_uri, uri=True)) as connection:
+            project_id = _existing_project_id(connection, scope)
+            initialize_storage(connection)
+            purge_decision(connection, project_id=project_id, decision_id=decision_id)
+    except LookupError:
+        typer.echo("Decision not found.", err=True)
+        raise typer.Exit(code=1)
+    except sqlite3.Error:
+        typer.echo("Could not permanently delete the decision.", err=True)
+        raise typer.Exit(code=1)
+
+    typer.echo(f"Purged decision {decision_id}")
 
 
 @app.command()
