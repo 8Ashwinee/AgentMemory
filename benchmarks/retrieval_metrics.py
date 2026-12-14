@@ -4,7 +4,7 @@ from statistics import mean
 
 def summarize_relevance(
     results: list[tuple[set[int], list[dict]]], limit: int
-) -> dict[str, float | int]:
+) -> dict[str, float | int | None]:
     precision, recall, reciprocal_rank, abstention = [], [], [], []
     for relevant, decisions in results:
         active = {
@@ -22,10 +22,10 @@ def summarize_relevance(
     return {
         "labeled_queries": len(precision),
         "no_active_match_queries": len(abstention),
-        "precision_at_k": round(mean(precision), 4),
-        "recall_at_k": round(mean(recall), 4),
-        "mrr": round(mean(reciprocal_rank), 4),
-        "abstention_accuracy": round(mean(abstention), 4),
+        "precision_at_k": round(mean(precision), 4) if precision else None,
+        "recall_at_k": round(mean(recall), 4) if recall else None,
+        "mrr": round(mean(reciprocal_rank), 4) if reciprocal_rank else None,
+        "abstention_accuracy": round(mean(abstention), 4) if abstention else None,
     }
 
 

@@ -18,6 +18,7 @@ class Query:
     text: str
     relevant: tuple[str, ...] = ()
     expects_review: bool = False
+    category: str = "general"
 
 
 DECISIONS = {
@@ -79,14 +80,26 @@ def build_worktree(path: Path) -> Path:
     return evidence
 
 
-def seed_database(database: Path, worktree: Path, source: Path) -> dict[str, int]:
+def seed_database(
+    database: Path,
+    worktree: Path,
+    source: Path,
+    *,
+    decisions: dict[str, tuple[str, str]],
+    records: int | None = None,
+) -> dict[str, int]:
+    # Five control records are added after the labeled decisions.
+    fixture_size = len(decisions) + 5
+    total_records = fixture_size if records is None else records
+    if total_records < fixture_size:
+        raise ValueError(f"The fixture requires at least {fixture_size} records.")
     evidence = capture_evidence(worktree, [Path(source.name)])
     with closing(sqlite3.connect(database)) as connection, connection:
         initialize_storage(connection)
         project_id = register_git_project(connection, resolve_git_project(worktree))
         ids = {
             key: add_decision(connection, project_id=project_id, title=title, body=body)
-            for key, (title, body) in DECISIONS.items()
+            for key, (title, body) in decisions.items()
         }
         ids["stale"] = add_decision(
             connection, project_id=project_id, title="RETENTION_POLICY", body="Keep events for 30 days.",
@@ -105,4 +118,22 @@ def seed_database(database: Path, worktree: Path, source: Path) -> dict[str, int
             body="Never return this decision in another project.",
         )
         archive_decision(connection, project_id=project_id, decision_id=ids["archived"])
+        for index in range(total_records - fixture_size):
+            title, body = _background_decision(index)
+            ids[f"background_{index:05}"] = add_decision(
+                connection, project_id=project_id, title=title, body=body,
+            )
     return ids
+
+
+def _background_decision(index: int) -> tuple[str, str]:
+    topics = (
+        ("Build logs", "Retain compiler diagnostics for each completed pipeline."),
+        ("Chart legends", "Keep labels adjacent to their series in summary views."),
+        ("Job scheduling", "Spread recurring jobs across available worker slots."),
+        ("Data import", "Validate file headers before accepting the import batch."),
+        ("Notification routing", "Route routine notices to the general operations channel."),
+        ("Report grouping", "Group weekly totals by account owner."),
+    )
+    title, body = topics[index % len(topics)]
+    return f"{title} for synthetic module {index:05}", body

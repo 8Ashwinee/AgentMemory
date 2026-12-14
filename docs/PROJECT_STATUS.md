@@ -25,10 +25,15 @@ Updated **2026-12-14**. Current development **Phase 3 — Intelligent and Reliab
 - Added a [local SQLite vector cache](semantic-search.md#sqlite-vector-cache) for semantic and hybrid search. Text edits invalidate vectors in the same transaction, purge removes them and a later search computes missing vectors.
 - Added a [reproducible MCP retrieval benchmark](research/retrieval-benchmark.md) for lexical, semantic and hybrid search. It measures labeled retrieval, abstention, isolation and empty versus populated vector-cache latency.
 - Added [relevance checks for semantic and hybrid search](semantic-search.md#when-no-candidate-qualifies). Weak semantic candidates are dropped before fusion, and identifier queries require a whole match in the requested scope.
+- Measured lexical, semantic and hybrid search on [28 independent benchmark queries](research/retrieval-benchmark.md#independent-queries-and-record-counts), including English and Turkish paraphrases, unrelated prompts and scope controls. The benchmark can pad a project with deterministic synthetic decisions for scale checks.
+- Added a [separate relevance tuning fixture](research/retrieval-benchmark.md#tuning-queries) for testing score changes before independent evaluation. Kept the current relevance rules after an experimental filter reduced recall on the tuning set.
+- Reduced [vector scoring cost](research/retrieval-benchmark.md#vector-scoring-cost) with Python 3.12's dot product. The tuning and independent fixtures returned identical rankings before and after the change.
+- Reduced [first-query time with an empty vector cache](research/retrieval-benchmark.md#empty-vector-cache-startup) by using up to three ONNX Runtime threads. Windows comparisons at 1,000 and 10,000 records preserved ordered results and review statuses while reducing first-query latency by 18–29% in semantic and hybrid modes.
 - Added [local installation diagnostics](diagnostics.md) for SQLite/FTS5, Git and optional CPU inference and MCP stdio health checks. The checks do not create a project database or change its records.
 - Added [agent-assisted setup](agent-setup.md) from the repository link. Setup checks the local runtime, registers MCP in the target worktree and verifies the saved entry. It preserves existing registrations and leaves client trust settings to the user.
 - Added [cross-platform CI and a clean Codex setup check](ci.md). The core suite and clean setup passed locally on Windows and Ubuntu under WSL. The manually triggered Linux job's real-model test commands also passed under WSL.
 - Prepared the [Codex source preview checklist](preview-release.md), [contributor guide](../CONTRIBUTING.md), and [removal guide](uninstall.md). The wheel and source archive both passed clean Windows installs, SQLite read/write, and MCP diagnostics. A locked dependency audit reported no known vulnerabilities in its results.
+- Added an [App Server handoff check](preview-release.md#verify-handoff-without-model-usage). From a clean Windows Python environment, a fresh Codex process recovered a decision and checkpoint. Changed evidence hid the stale body, and a separately cloned project could not read, search or resume the original memory. The check uses direct MCP calls without starting model turns.
 
 To search an existing database:
 
@@ -67,8 +72,8 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Pending and gates
 
-- **Host and platform validation:** Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated decision and checkpoint calls are deferred. The first hosted CI run on Windows, Linux, and macOS is pending.
-- **Retrieval validation:** Run independent, larger fixtures for relevance and performance. Context budgeting, token savings and deduplication still need implementation or evaluation.
+- **Host and platform validation:** Hosted core and clean setup checks passed on Windows, Linux and macOS. Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated Claude Code decision and checkpoint calls are deferred. [Hosted CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49265449781)
+- **Retrieval validation:** Improve rejection of unrelated queries in semantic and hybrid search using a separate tuning set. Measure whether reducing first-query vector-cache population time helps on representative projects. Context budgeting, token savings and deduplication still need implementation or evaluation.
 - **Release preparation:** Verify clean artifact installs beyond Windows, confirm publishing-name eligibility, complete the manual security review, and prepare the demo, PyPI distribution and GitHub Releases.
 - **Ecosystem and product validation:** Cursor and other host integrations, user interviews, live competitor comparisons, dashboard and plugins remain pending.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
@@ -85,4 +90,4 @@ Closest competitors may match usability and quality. Explicit capture may be ski
 
 ## Next recommended actions
 
-Verify the three hosted CI jobs and repeat the Codex handoff from a clean installation before preparing the source preview. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
+Repeat the authenticated, repository-link Codex handoff from a clean installation before publishing the source preview. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.

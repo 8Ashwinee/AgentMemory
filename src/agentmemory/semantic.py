@@ -38,7 +38,7 @@ def _rank_semantic(
     fresh: list[tuple[int, str, str, CachedEmbedding]] = []
 
     def similarity(packed: bytes) -> float:
-        return sum(left * right for left, right in zip(vector_format.unpack(packed), query_vector, strict=True))
+        return math.sumprod(vector_format.unpack(packed), query_vector)
 
     def scored_documents():
         for batch in batched(documents, BATCH_SIZE):
