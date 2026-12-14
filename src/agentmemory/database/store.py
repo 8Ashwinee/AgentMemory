@@ -1,5 +1,8 @@
 import sqlite3
 from http.client import HTTPException
+from uuid import uuid4
+
+from ..project import GitProject
 
 
 def initialize_storage(connection: sqlite3.Connection) -> None:
@@ -128,3 +131,48 @@ def createDecision(
     )
 
     return cursor.lastrowid
+
+
+def find_git_project_id(
+    connection: sqlite3.Connection, project: GitProject
+) -> str | None:
+    registry = connection.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'git_projects'"
+    ).fetchone()
+    if registry is None:
+        return None
+
+    row = connection.execute(
+        """
+        SELECT project_id FROM git_projects
+        WHERE common_dir = ? AND device = ? AND inode = ?
+        """,
+        (project.common_dir, project.device, project.inode),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def register_git_project(connection: sqlite3.Connection, project: GitProject) -> str:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS git_projects (
+            project_id TEXT NOT NULL PRIMARY KEY,
+            common_dir TEXT NOT NULL,
+            device TEXT NOT NULL,
+            inode TEXT NOT NULL,
+            UNIQUE (common_dir, device, inode)
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO git_projects (project_id, common_dir, device, inode)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (common_dir, device, inode) DO NOTHING
+        """,
+        (f"git:{uuid4().hex}", project.common_dir, project.device, project.inode),
+    )
+    project_id = find_git_project_id(connection, project)
+    if project_id is None:
+        raise RuntimeError("Could not register the Git project.")
+    return project_id
