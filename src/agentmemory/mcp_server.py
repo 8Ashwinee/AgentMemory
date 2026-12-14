@@ -9,8 +9,9 @@ from typing import Annotated, Iterator, Literal
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .checkpoints import CheckpointPayload, find_checkpoint, save_checkpoint
 from .database.store import find_git_project_id, register_git_project
 from .evidence import (
     MAX_EVIDENCE_FILES,
@@ -51,6 +52,35 @@ class SearchRequest(ToolRequest):
     limit: Annotated[int, Field(ge=1, le=10)] = 5
 
 
+SessionID = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+CheckpointLine = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
+DecisionID = Annotated[int, Field(ge=1, le=2**63 - 1)]
+
+
+class CheckpointContent(ToolRequest):
+    objective: CheckpointLine
+    completed: list[CheckpointLine] = Field(default_factory=list, max_length=5)
+    remaining: list[CheckpointLine] = Field(default_factory=list, max_length=5)
+    blockers: list[CheckpointLine] = Field(default_factory=list, max_length=3)
+    decision_ids: list[DecisionID] = Field(default_factory=list, max_length=5)
+
+
+class CheckpointRequest(CheckpointContent):
+    request_key: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+    session_id: SessionID | None = None
+
+
+class ResumeRequest(ToolRequest):
+    session_id: SessionID | None = None
+    checkpoint_id: SessionID | None = None
+
+
+class CheckpointReceipt(BaseModel):
+    session_id: str
+    checkpoint_id: str
+    git_commit: str | None
+
+
 class StoreResult(BaseModel):
     decision_id: int
 
@@ -70,6 +100,15 @@ class SearchResult(BaseModel):
     decisions: list[DecisionResult]
 
 
+class ResumeResult(CheckpointReceipt):
+    status: Literal["available", "needs_review"]
+    untrusted_data: Literal[True] = True
+    checkpoint: CheckpointContent | None = None
+    decisions: list[DecisionResult] = Field(default_factory=list)
+    unavailable_decision_ids: list[int] = Field(default_factory=list)
+    review_reasons: list[str] = Field(default_factory=list)
+
+
 @contextmanager
 def _read_database(path: Path) -> Iterator[sqlite3.Connection | None]:
     if not path.exists():
@@ -78,6 +117,17 @@ def _read_database(path: Path) -> Iterator[sqlite3.Connection | None]:
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as connection:
         connection.execute("BEGIN")
         yield connection
+
+
+@contextmanager
+def _write_database(path: Path, *, create_parent: bool) -> Iterator[sqlite3.Connection]:
+    if create_parent:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as connection:
+        initialize_storage(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        with connection:
+            yield connection
 
 
 def _checkout(worktree: Path) -> GitCheckout | None:
@@ -157,19 +207,15 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
             except (OSError, ProjectResolutionError, ValueError) as error:
                 raise ToolError("Source evidence could not be captured inside the worktree.") from error
         try:
-            if database is None:
-                database_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            with closing(sqlite3.connect(database_path)) as connection:
-                initialize_storage(connection)
-                with connection:
-                    project_id = register_git_project(connection, project)
-                    decision_id = add_decision(
-                        connection,
-                        project_id=project_id,
-                        title=request.title,
-                        body=request.body,
-                        evidence=evidence,
-                    )
+            with _write_database(database_path, create_parent=database is None) as connection:
+                project_id = register_git_project(connection, project)
+                decision_id = add_decision(
+                    connection,
+                    project_id=project_id,
+                    title=request.title,
+                    body=request.body,
+                    evidence=evidence,
+                )
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not save the decision to the memory database.") from error
         return StoreResult(decision_id=decision_id)
@@ -217,6 +263,92 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
             _decision_result(row, evidence, checkout, body_limit=512)
             for row, evidence in matches
         ])
+
+    @server.tool(annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False,
+    ))
+    def session_checkpoint(request: CheckpointRequest) -> CheckpointReceipt:
+        """Save a session handoff. Reuse the same request key only to retry a write."""
+        check_binding()
+        checkout = _checkout(worktree)
+        payload: CheckpointPayload = {
+            "objective": request.objective,
+            "completed": request.completed,
+            "remaining": request.remaining,
+            "blockers": request.blockers,
+            "decision_ids": list(dict.fromkeys(request.decision_ids)),
+        }
+        try:
+            with _write_database(database_path, create_parent=database is None) as connection:
+                project_id = register_git_project(connection, project)
+                checkpoint = save_checkpoint(
+                    connection,
+                    project_id=project_id,
+                    request_key=request.request_key,
+                    session_id=request.session_id,
+                    git_commit=checkout.commit if checkout else None,
+                    payload=payload,
+                )
+        except (LookupError, ValueError) as error:
+            raise ToolError(str(error)) from error
+        except (OSError, sqlite3.Error) as error:
+            raise ToolError("Could not save the session checkpoint.") from error
+        return CheckpointReceipt(
+            session_id=checkpoint.session_id,
+            checkpoint_id=checkpoint.checkpoint_id,
+            git_commit=checkpoint.git_commit,
+        )
+
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+    def session_resume(request: ResumeRequest) -> ResumeResult:
+        """Resume the latest checkpoint for a session or read a specific checkpoint."""
+        check_binding()
+        if (request.session_id is None) == (request.checkpoint_id is None):
+            raise ToolError("Provide exactly one of session_id or checkpoint_id.")
+
+        decisions = []
+        unavailable_ids = []
+        try:
+            with _read_database(database_path) as connection:
+                project_id = find_git_project_id(connection, project) if connection is not None else None
+                if connection is None or project_id is None:
+                    raise ToolError("Checkpoint not found.")
+                checkpoint = find_checkpoint(
+                    connection, project_id,
+                    session_id=request.session_id, checkpoint_id=request.checkpoint_id,
+                )
+                if checkpoint is None:
+                    raise ToolError("Checkpoint not found.")
+                for decision_id in checkpoint.payload["decision_ids"]:
+                    row = get_decision(connection, project_id, decision_id)
+                    if row is None:
+                        unavailable_ids.append(decision_id)
+                    else:
+                        evidence = get_decision_evidence(connection, project_id, decision_id)
+                        decisions.append((row, evidence))
+        except (OSError, sqlite3.Error) as error:
+            raise ToolError("Could not read the session checkpoint.") from error
+
+        checkout = _checkout(worktree)
+        if checkpoint.git_commit is None or checkout is None:
+            reasons = ["Checkpoint Git history could not be verified."]
+        else:
+            try:
+                reasons = review_reasons(checkout, DecisionEvidence(checkpoint.git_commit, ()))
+            except ProjectResolutionError:
+                reasons = ["Checkpoint Git history could not be verified."]
+        return ResumeResult(
+            session_id=checkpoint.session_id,
+            checkpoint_id=checkpoint.checkpoint_id,
+            git_commit=checkpoint.git_commit,
+            status="needs_review" if reasons else "available",
+            checkpoint=None if reasons else CheckpointContent.model_validate(checkpoint.payload),
+            decisions=[] if reasons else [
+                _decision_result(row, evidence, checkout, body_limit=512) for row, evidence in decisions
+            ],
+            unavailable_decision_ids=[] if reasons else unavailable_ids,
+            review_reasons=reasons,
+        )
 
     return server
 

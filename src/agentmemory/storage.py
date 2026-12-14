@@ -5,6 +5,19 @@ import sqlite3
 from .database.store import createDecision, initialize_storage
 from .evidence import DecisionEvidence
 
+_CURRENT_REVISION = """
+    COALESCE((
+        SELECT MAX(r.revision_number)
+        FROM decision_revisions AS r
+        WHERE r.project_id = d.project_id AND r.decision_id = d.id
+    ), 0) + 1
+"""
+
+
+class RevisionConflictError(Exception):
+    """The supplied decision revision has been superseded."""
+
+
 def add_decision(
     connection: sqlite3.Connection,
     *,
@@ -31,9 +44,17 @@ def get_decision(
     connection: sqlite3.Connection,
     project_id: str,
     decision_id: int,
+    *,
+    include_revision: bool = False,
 ) -> dict[str, int | str] | None:
-    query = """
-        SELECT d.id, d.project_id, d.title, d.body
+    revision_expression = "1"
+    if include_revision and connection.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'decision_revisions'"
+    ).fetchone() is not None:
+        revision_expression = _CURRENT_REVISION
+
+    query = f"""
+        SELECT d.id, d.project_id, d.title, d.body, {revision_expression}
         FROM decisions AS d
         WHERE d.project_id = ? AND d.id = ?
     """
@@ -59,13 +80,16 @@ def get_decision(
     if row is None:
         return None
 
-    record_id, record_project_id, title, body = row
-    return {
+    record_id, record_project_id, title, body, revision = row
+    result = {
         "id": record_id,
         "project_id": record_project_id,
         "title": title,
         "body": body,
     }
+    if include_revision:
+        result["revision"] = revision
+    return result
 
 def update_decision(
     connection: sqlite3.Connection,
@@ -75,25 +99,34 @@ def update_decision(
     title: str,
     body: str,
     evidence: DecisionEvidence | None = None,
+    expected_revision: int | None = None,
 ) -> None:
+    if expected_revision is not None and not 1 <= expected_revision <= 2**63 - 1:
+        raise ValueError("Expected revision must be a positive SQLite integer.")
+
+    # Hold the writer lock from the comparison through the snapshot and update.
+    if expected_revision is not None and not connection.in_transaction:
+        connection.execute("BEGIN IMMEDIATE")
     with connection:
+        if expected_revision is not None:
+            current = get_decision(connection, project_id, decision_id, include_revision=True)
+            if current is None:
+                raise LookupError("Decision not found.")
+            if current["revision"] != expected_revision:
+                raise RevisionConflictError(
+                    f"Decision revision changed (expected {expected_revision}, "
+                    f"current {current['revision']}). Read the decision again before updating."
+                )
+
         snapshot = connection.execute(
-            """
+            f"""
             INSERT INTO decision_revisions (
                 project_id, decision_id, revision_number, title, body
             )
             SELECT
                 d.project_id,
                 d.id,
-                COALESCE(
-                    (
-                        SELECT MAX(r.revision_number)
-                        FROM decision_revisions AS r
-                        WHERE r.project_id = d.project_id
-                          AND r.decision_id = d.id
-                    ),
-                    0
-                ) + 1,
+                {_CURRENT_REVISION},
                 d.title,
                 d.body
             FROM decisions AS d

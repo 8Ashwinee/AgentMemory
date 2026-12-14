@@ -20,6 +20,7 @@ from .project import (
     resolve_git_project,
 )
 from .storage import (
+    RevisionConflictError,
     add_decision,
     archive_decision,
     get_decision,
@@ -153,6 +154,7 @@ def get(
     db: DatabaseOption = None,
     project: ProjectOption = None,
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
+    show_revision: bool = typer.Option(False, "--show-revision", help="Show the current revision."),
 ) -> None:
     scope = _project_scope(project)
     db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=ro"
@@ -161,7 +163,9 @@ def get(
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
             connection.execute("BEGIN")
             project_id = _existing_project_id(connection, scope)
-            decision = get_decision(connection, project_id, decision_id)
+            decision = get_decision(
+                connection, project_id, decision_id, include_revision=show_revision
+            )
             evidence = (
                 get_decision_evidence(connection, project_id, decision_id) if decision else None
             )
@@ -180,6 +184,8 @@ def get(
         typer.echo(f"Needs review: {' '.join(reasons)}" if reasons else "Evidence verified.")
         _show_provenance(evidence)
 
+    if show_revision:
+        typer.echo(f"Revision: {decision['revision']}")
     typer.echo(decision["title"])
     typer.echo(decision["body"])
 
@@ -191,6 +197,10 @@ def update(
     title: str = typer.Option(..., "--title", help="New decision title."),
     body: str = typer.Option(..., "--body", help="New decision text."),
     evidence: EvidenceOption = None,
+    expected_revision: int | None = typer.Option(
+        None, "--expected-revision", min=1, max=2**63 - 1,
+        help="Update only if this revision is still current.",
+    ),
 ) -> None:
     scope = _project_scope(project)
     captured_evidence = _capture_sources(evidence)
@@ -207,7 +217,11 @@ def update(
                 title=title,
                 body=body,
                 evidence=captured_evidence,
+                expected_revision=expected_revision,
             )
+    except RevisionConflictError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
     except LookupError:
         typer.echo("Decision not found.", err=True)
         raise typer.Exit(code=1)
