@@ -1,4 +1,5 @@
 import asyncio
+import os
 import shutil
 import subprocess
 import sys
@@ -80,6 +81,8 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                 {"request": {
                     "title": "Use SQLite",
                     "body": "Store decisions locally.",
+                    "decision_key": "database.engine",
+                    "decision_value": "sqlite",
                     "evidence_paths": [source.name],
                 }},
             )
@@ -158,6 +161,14 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                     "memory_search", {"request": {"query": "SQLite locally", "limit": 1}}
                 )
                 assert matches.structured_content["decisions"][0]["decision_id"] == decision_id
+                if os.environ.get("AGENTMEMORY_TEST_SEMANTIC") == "1":
+                    similar = await consumer.call_tool("memory_search", {"request": {
+                        "query": "How should we persist project choices?",
+                        "mode": "semantic",
+                        "limit": 1,
+                    }})
+                    assert not similar.is_error, similar.content
+                    assert similar.structured_content["decisions"][0]["decision_id"] == decision_id
                 restored = await resume(consumer, session_id=session_id)
                 assert not restored.is_error
                 handoff = restored.structured_content
@@ -168,6 +179,67 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                 assert handoff["decisions"][0]["body"] == "Store decisions locally."
                 first = await resume(consumer, checkpoint_id=checkpoint_id)
                 assert first.structured_content["checkpoint"]["remaining"] == ["Add the migration test"]
+
+                alternative_source = "alternative.txt"
+                for checkout in (primary, linked):
+                    (checkout / alternative_source).write_text("Remote configuration", encoding="utf-8")
+                alternative = await producer.call_tool("memory_store", {"request": {
+                    "title": "Use a remote service",
+                    "body": "An alternate approach.",
+                    "decision_key": "database.engine",
+                    "decision_value": "postgres",
+                    "evidence_paths": [alternative_source],
+                }})
+                assert not alternative.is_error
+                other_id = alternative.structured_content["decision_id"]
+                conflicted_get = await consumer.call_tool("memory_get", {"request": {
+                    "decision_id": decision_id,
+                }})
+                conflicted_search = await consumer.call_tool("memory_search", {"request": {"query": "SQLite"}})
+                conflicted_resume = await resume(consumer, session_id=session_id)
+                for item in (
+                    conflicted_get.structured_content,
+                    conflicted_search.structured_content["decisions"][0],
+                    conflicted_resume.structured_content["decisions"][0],
+                ):
+                    assert item["status"] == "needs_review"
+                    assert f"Conflicting decision {other_id}" in item["review_reasons"][0]
+                    assert item.get("title") is None and item.get("body") is None
+
+                (linked / alternative_source).write_text("Different configuration", encoding="utf-8")
+                valid_in_linked = await resume(consumer, session_id=session_id)
+                assert valid_in_linked.structured_content["decisions"] == handoff["decisions"]
+                still_conflicted = await resume(producer, session_id=session_id)
+                assert still_conflicted.structured_content["decisions"][0]["status"] == "needs_review"
+
+                with monkeypatch.context() as patch:
+                    patch.chdir(primary)
+                    archived_alternative = CliRunner().invoke(
+                        app, ["archive", "--db", str(db), "--id", str(other_id)]
+                    )
+                assert archived_alternative.exit_code == 0, archived_alternative.output
+                resolved = await resume(producer, session_id=session_id)
+                assert resolved.structured_content["decisions"] == handoff["decisions"]
+
+                args = ["--db", str(db), "--id", str(decision_id)]
+                with monkeypatch.context() as patch:
+                    patch.chdir(primary)
+                    archived = CliRunner().invoke(app, ["archive", *args])
+                assert archived.exit_code == 0, archived.output
+                hidden_matches = await consumer.call_tool(
+                    "memory_search", {"request": {"query": "SQLite locally"}}
+                )
+                assert hidden_matches.structured_content == {"decisions": []}
+                archived_handoff = await resume(consumer, session_id=session_id)
+                assert archived_handoff.structured_content["unavailable_decision_ids"] == [decision_id]
+
+                with monkeypatch.context() as patch:
+                    patch.chdir(linked)
+                    unarchived = CliRunner().invoke(app, ["unarchive", *args])
+                assert unarchived.exit_code == 0, unarchived.output
+                active_handoff = await resume(consumer, session_id=session_id)
+                assert active_handoff.structured_content["decisions"] == handoff["decisions"]
+                assert active_handoff.structured_content["unavailable_decision_ids"] == []
 
             async with client(independent) as other:
                 missing = await other.call_tool("memory_get", {"request": {"decision_id": decision_id}})

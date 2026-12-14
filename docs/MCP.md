@@ -39,6 +39,10 @@ Each call takes one `request` object.
 
 Read tools open SQLite in read-only mode. The first successful write registers the Git project and creates the database if needed. Linked Git worktrees share records. An independent clone uses a separate identity even when its origin URL matches. A decision with stale or unavailable evidence is returned with `needs_review` and reasons. Its title and body are withheld from tool results. For explicit inspection, use the normal CLI.
 
+To make a decision comparable, pass `decision_key` and `decision_value` together in the `memory_store` request. Active decisions with different values for the same key and valid evidence in the receiving worktree are marked `needs_review` in get, search, and resume results. The review reason identifies a competing decision by ID. Use the CLI to inspect and resolve [decision conflicts](decision-conflicts.md).
+
+Pass `"mode": "semantic"` in the `memory_search` request to use the [optional local semantic model](semantic-search.md). Lexical search remains the default and requires no model.
+
 Use a new `request_key` for each checkpoint. If a call must be retried, send the same key with the same request to receive the same IDs. Include a prior `session_id` to append a checkpoint to that session. Keep handoff notes short and deliberately select any decision IDs to include. Resume returns saved notes and the current status of the linked decisions. It flags a checkpoint for review and withholds its notes if the recorded commit cannot be established as part of the receiving checkout's history.
 
 Decision and checkpoint writes reject recognizable credential strings with a generic tool error. Evidence capture also rejects common credential file paths. Remove credentials and retry with a description of how the credential is configured. The filter is heuristic, runs locally, and applies to new writes.

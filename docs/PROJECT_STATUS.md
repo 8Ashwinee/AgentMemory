@@ -16,6 +16,10 @@ Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 - Added project-scoped session checkpoints and resume to [MCP stdio](MCP.md). Checkpoint retries reuse the original IDs, and resume reports incompatible Git history and stale linked decisions. A live Codex session resumed an SDK-written checkpoint and appended a new one that the SDK then recovered.
 - Added local pre-write credential checks for decisions, edits, checkpoint notes and evidence paths. CLI and stdio tests use synthetic credentials and check that rejected values stay out of responses, logs and the database.
 - Added project-scoped CLI purge with explicit confirmation. It removes the decision, history, evidence and search entries in one transaction. Checkpoint links to removed decisions report them as unavailable.
+- Added [SQLite backup and restore commands](database-backup.md) for the entire shared database. They verify SQLite integrity and foreign keys before publishing a new file. A temporary WAL-mode database test covers decisions, history, evidence, search and checkpoint data.
+- Added [archived decision search and reactivation](decision-revisions.md#archive-and-reactivate-a-decision). The CLI can find and reactivate a scoped decision while preserving its ID, revisions and evidence.
+- Added [decision conflict review](decision-conflicts.md) for different values under a shared key. Detection uses current decisions in the same project and evaluates Git and file evidence for the receiving checkout. CLI search and MCP reads flag conflicts and withhold conflicting decision content.
+- Added [optional local semantic search](semantic-search.md) to the CLI and MCP using quantized multilingual E5 on CPU. Search ranks the selected project's decision texts with cosine similarity without storing vectors. The real-model fixture compares English and Turkish queries against the default FTS5 search.
 
 To search an existing database:
 

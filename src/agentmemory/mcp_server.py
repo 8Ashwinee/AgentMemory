@@ -13,6 +13,7 @@ from mcp.types import CallToolResult, InputRequiredResult, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from .checkpoints import CheckpointPayload, find_checkpoint, save_checkpoint
+from .conflicts import ConflictPeers, conflict_reason
 from .database.store import find_git_project_id, register_git_project
 from .evidence import (
     MAX_EVIDENCE_FILES,
@@ -24,8 +25,11 @@ from .evidence import (
 )
 from .project import ProjectResolutionError, default_database_path, resolve_git_project
 from .secret_filter import SecretDetectedError
+from .semantic import SemanticSearchError, semantic_search
 from .storage import (
     add_decision,
+    decision_search_match,
+    get_conflict_peers,
     get_decision,
     get_decision_evidence,
     initialize_storage,
@@ -53,6 +57,8 @@ class ToolRequest(BaseModel):
 class StoreRequest(ToolRequest):
     title: Annotated[str, Field(min_length=1, max_length=256)]
     body: Annotated[str, Field(min_length=1, max_length=4096)]
+    decision_key: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    decision_value: Annotated[str, Field(min_length=1, max_length=128)] | None = None
     evidence_paths: list[Annotated[str, Field(min_length=1, max_length=512)]] = Field(
         default_factory=list, max_length=MAX_EVIDENCE_FILES
     )
@@ -65,6 +71,7 @@ class GetRequest(ToolRequest):
 class SearchRequest(ToolRequest):
     query: Annotated[str, Field(min_length=1, max_length=512)]
     limit: Annotated[int, Field(ge=1, le=10)] = 5
+    mode: Literal["lexical", "semantic"] = "lexical"
 
 
 SessionID = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -157,25 +164,32 @@ def _decision_result(
     evidence: DecisionEvidence | None,
     checkout: GitCheckout | None,
     *,
+    peers: ConflictPeers,
     body_limit: int,
 ) -> DecisionResult:
     decision_id = int(row["id"])
     commit = evidence.commit if evidence else None
-    if evidence is not None:
+    def review(item: DecisionEvidence) -> list[str]:
         try:
-            reasons = (
-                review_reasons(checkout, evidence)
+            return (
+                review_reasons(checkout, item)
                 if checkout is not None else ["Current Git worktree could not be verified."]
             )
         except ProjectResolutionError:
-            reasons = ["Current Git history could not be verified."]
-        if reasons:
-            return DecisionResult(
-                decision_id=decision_id,
-                status="needs_review",
-                git_commit=commit,
-                review_reasons=[reason[:512] for reason in reasons[:MAX_EVIDENCE_FILES + 1]],
-            )
+            return ["Current Git history could not be verified."]
+
+    reasons = review(evidence) if evidence is not None else []
+    if not reasons:
+        conflict = conflict_reason(peers, review)
+        if conflict:
+            reasons.append(conflict)
+    if reasons:
+        return DecisionResult(
+            decision_id=decision_id,
+            status="needs_review",
+            git_commit=commit,
+            review_reasons=[reason[:512] for reason in reasons[:MAX_EVIDENCE_FILES + 1]],
+        )
     title, body = str(row["title"]), str(row["body"])
     return DecisionResult(
         decision_id=decision_id,
@@ -211,7 +225,7 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
         read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False,
     ))
     def memory_store(request: StoreRequest) -> StoreResult:
-        """Save a decision in the configured Git project."""
+        """Save a decision, optionally with a shared key and comparable value."""
         check_binding()
         if not request.title.strip() or not request.body.strip():
             raise ToolError("Decision title and body must contain text.")
@@ -232,8 +246,10 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
                     title=request.title,
                     body=request.body,
                     evidence=evidence,
+                    decision_key=request.decision_key,
+                    decision_value=request.decision_value,
                 )
-        except SecretDetectedError as error:
+        except (SecretDetectedError, ValueError) as error:
             raise ToolError(str(error)) from None
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not save the decision to the memory database.") from error
@@ -241,7 +257,7 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def memory_get(request: GetRequest) -> DecisionResult:
-        """Read an active decision by ID. Stale evidence returns review metadata."""
+        """Read a decision by ID. Conflicts and stale evidence return review metadata."""
         check_binding()
         try:
             with _read_database(database_path) as connection:
@@ -252,35 +268,42 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
                 if row is None:
                     raise ToolError("Decision not found.")
                 evidence = get_decision_evidence(connection, project_id, request.decision_id)
+                peers = get_conflict_peers(connection, project_id, request.decision_id)
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not read the memory database.") from error
         return _decision_result(
-            row, evidence, _checkout(worktree) if evidence else None, body_limit=4096
+            row, evidence, _checkout(worktree) if evidence or peers else None, peers=peers,
+            body_limit=4096,
         )
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def memory_search(request: SearchRequest) -> SearchResult:
-        """Search active decisions for all query words and return bounded excerpts."""
+        """Search active decisions by query words or with the optional offline semantic model."""
         check_binding()
         try:
             with _read_database(database_path) as connection:
                 project_id = find_git_project_id(connection, project) if connection is not None else None
                 if connection is None or project_id is None:
                     return SearchResult(decisions=[])
-                matches = [
-                    (row, get_decision_evidence(connection, project_id, int(row["id"])))
-                    for row in search_decisions(
-                        connection, project_id=project_id, query=request.query, limit=request.limit
-                    )
-                ]
-        except ValueError as error:
+                if request.mode == "lexical":
+                    matches = [
+                        decision_search_match(connection, project_id, row)
+                        for row in search_decisions(
+                            connection, project_id=project_id, query=request.query, limit=request.limit
+                        )
+                    ]
+            if request.mode == "semantic":
+                matches = semantic_search(
+                    f"{database_path.as_uri()}?mode=ro", project_id, request.query, request.limit
+                )
+        except (ValueError, SemanticSearchError) as error:
             raise ToolError(str(error)) from error
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not search the memory database.") from error
-        checkout = _checkout(worktree) if any(evidence for _, evidence in matches) else None
+        checkout = _checkout(worktree) if any(evidence or peers for _, evidence, peers in matches) else None
         return SearchResult(decisions=[
-            _decision_result(row, evidence, checkout, body_limit=512)
-            for row, evidence in matches
+            _decision_result(row, evidence, checkout, peers=peers, body_limit=512)
+            for row, evidence, peers in matches
         ])
 
     @server.tool(annotations=ToolAnnotations(
@@ -344,7 +367,8 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
                         unavailable_ids.append(decision_id)
                     else:
                         evidence = get_decision_evidence(connection, project_id, decision_id)
-                        decisions.append((row, evidence))
+                        peers = get_conflict_peers(connection, project_id, decision_id)
+                        decisions.append((row, evidence, peers))
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not read the session checkpoint.") from error
 
@@ -363,7 +387,8 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
             status="needs_review" if reasons else "available",
             checkpoint=None if reasons else CheckpointContent.model_validate(checkpoint.payload),
             decisions=[] if reasons else [
-                _decision_result(row, evidence, checkout, body_limit=512) for row, evidence in decisions
+                _decision_result(row, evidence, checkout, peers=peers, body_limit=512)
+                for row, evidence, peers in decisions
             ],
             unavailable_decision_ids=[] if reasons else unavailable_ids,
             review_reasons=reasons,

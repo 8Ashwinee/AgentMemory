@@ -3,6 +3,15 @@ import re
 import sqlite3
 from pathlib import Path
 
+from .conflicts import (
+    ConflictPeers,
+    DecisionPosition,
+    active_positions,
+    get_position,
+    normalize_key,
+    normalize_value,
+    write_position,
+)
 from .database.store import createDecision, initialize_storage
 from .evidence import DecisionEvidence
 from .secret_filter import reject_credential_path, reject_secrets
@@ -14,6 +23,14 @@ _CURRENT_REVISION = """
         WHERE r.project_id = d.project_id AND r.decision_id = d.id
     ), 0) + 1
 """
+_HAS_ARCHIVE = """
+    EXISTS (
+        SELECT 1 FROM decision_archives AS a
+        WHERE a.project_id = d.project_id AND a.decision_id = d.id
+    )
+"""
+
+SearchMatch = tuple[dict[str, int | str], DecisionEvidence | None, ConflictPeers]
 
 
 class RevisionConflictError(Exception):
@@ -36,8 +53,16 @@ def add_decision(
     title: str,
     body: str,
     evidence: DecisionEvidence | None = None,
+    decision_key: str | None = None,
+    decision_value: str | None = None,
 ) -> int:
     _validate_decision_input(project_id, title, body, evidence)
+    if (decision_key is None) != (decision_value is None):
+        raise ValueError("A new decision position requires both a key and a value.")
+    position = None
+    if decision_key is not None and decision_value is not None:
+        reject_secrets(decision_key)
+        position = DecisionPosition(normalize_key(decision_key), normalize_value(decision_value))
     decision_id = createDecision(
         connection,
         project_id=project_id,
@@ -50,6 +75,8 @@ def add_decision(
 
     if evidence is not None:
         _write_decision_evidence(connection, project_id, decision_id, evidence)
+    if position is not None:
+        write_position(connection, project_id, decision_id, position)
     return decision_id
 
 def get_decision(
@@ -58,6 +85,7 @@ def get_decision(
     decision_id: int,
     *,
     include_revision: bool = False,
+    archived: bool = False,
 ) -> dict[str, int | str] | None:
     revision_expression = "1"
     if include_revision and connection.execute(
@@ -68,26 +96,9 @@ def get_decision(
     query = f"""
         SELECT d.id, d.project_id, d.title, d.body, {revision_expression}
         FROM decisions AS d
-        WHERE d.project_id = ? AND d.id = ?
+        WHERE d.project_id = ? AND d.id = ? AND {_archive_expression(connection)} = ?
     """
-
-    archive_table = connection.execute(
-        """
-        SELECT 1 FROM sqlite_schema
-        WHERE type = 'table' AND name = 'decision_archives'
-        """
-    ).fetchone()
-
-    if archive_table is not None:
-        query += """
-            AND NOT EXISTS (
-                SELECT 1
-                FROM decision_archives AS a
-                WHERE a.project_id = d.project_id AND a.decision_id = d.id
-            )
-        """
-
-    row = connection.execute(query, (project_id, decision_id)).fetchone()
+    row = connection.execute(query, (project_id, decision_id, archived)).fetchone()
 
     if row is None:
         return None
@@ -103,6 +114,38 @@ def get_decision(
         result["revision"] = revision
     return result
 
+
+def _archive_expression(connection: sqlite3.Connection) -> str:
+    archive_table = connection.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'decision_archives'"
+    ).fetchone()
+    return _HAS_ARCHIVE if archive_table else "0"
+
+
+def list_search_documents(
+    connection: sqlite3.Connection, project_id: str, *, archived: bool
+) -> list[tuple[int, str, str]]:
+    """Read current decision text for a single project and archive state."""
+    return connection.execute(
+        f"""
+        SELECT d.id, d.title, d.body FROM decisions AS d
+        WHERE d.project_id = ? AND {_archive_expression(connection)} = ?
+        ORDER BY d.id
+        """,
+        (project_id, archived),
+    ).fetchall()
+
+
+def decision_search_match(
+    connection: sqlite3.Connection, project_id: str, decision: dict[str, int | str], *, archived: bool = False
+) -> SearchMatch:
+    decision_id = int(decision["id"])
+    return (
+        decision,
+        get_decision_evidence(connection, project_id, decision_id),
+        [] if archived else get_conflict_peers(connection, project_id, decision_id),
+    )
+
 def update_decision(
     connection: sqlite3.Connection,
     *,
@@ -112,10 +155,18 @@ def update_decision(
     body: str,
     evidence: DecisionEvidence | None = None,
     expected_revision: int | None = None,
+    decision_key: str | None = None,
+    decision_value: str | None = None,
 ) -> None:
     _validate_decision_input(project_id, title, body, evidence)
     if expected_revision is not None and not 1 <= expected_revision <= 2**63 - 1:
         raise ValueError("Expected revision must be a positive SQLite integer.")
+
+    if decision_key is not None:
+        reject_secrets(decision_key)
+        decision_key = normalize_key(decision_key)
+    if decision_value is not None:
+        decision_value = normalize_value(decision_value)
 
     # Hold the writer lock from the comparison through the snapshot and update.
     if expected_revision is not None and not connection.in_transaction:
@@ -157,7 +208,16 @@ def update_decision(
             raise LookupError("Decision not found.")
 
         prior_evidence = get_decision_evidence(connection, project_id, decision_id)
-        if prior_evidence is not None:
+        prior_position = get_position(connection, project_id, decision_id)
+        if prior_position is not None and decision_key not in (None, prior_position.key):
+            raise ValueError("The decision key cannot be changed within the same decision.")
+        key = prior_position.key if prior_position else decision_key
+        if (decision_key is not None or decision_value is not None) and (
+            key is None or (decision_value is None and prior_position is None)
+        ):
+            raise ValueError("A new decision position requires both a key and a value.")
+
+        if prior_evidence is not None or prior_position is not None:
             revision_number = connection.execute(
                 """
                 SELECT MAX(revision_number) FROM decision_revisions
@@ -165,9 +225,14 @@ def update_decision(
                 """,
                 (project_id, decision_id),
             ).fetchone()[0]
-            _write_decision_evidence(
-                connection, project_id, decision_id, prior_evidence, revision_number=revision_number
-            )
+            if prior_evidence is not None:
+                _write_decision_evidence(
+                    connection, project_id, decision_id, prior_evidence, revision_number=revision_number
+                )
+            if prior_position is not None:
+                write_position(connection, project_id, decision_id, prior_position, revision=revision_number)
+        if key is not None and decision_value is not None:
+            write_position(connection, project_id, decision_id, DecisionPosition(key, decision_value))
         if evidence is not None:
             _write_decision_evidence(connection, project_id, decision_id, evidence)
 
@@ -238,6 +303,27 @@ def archive_decision(
                 raise LookupError("Decision not found.")
 
 
+def unarchive_decision(
+    connection: sqlite3.Connection,
+    *,
+    project_id: str,
+    decision_id: int,
+) -> bool:
+    """Make a scoped decision active and report whether its archive marker changed."""
+    scope = (project_id, decision_id)
+    with connection:
+        removed = connection.execute(
+            "DELETE FROM decision_archives WHERE project_id = ? AND decision_id = ?", scope
+        )
+        if removed.rowcount:
+            return True
+        if connection.execute(
+            "SELECT 1 FROM decisions WHERE project_id = ? AND id = ?", scope
+        ).fetchone() is None:
+            raise LookupError("Decision not found.")
+        return False
+
+
 def purge_decision(
     connection: sqlite3.Connection,
     *,
@@ -269,7 +355,23 @@ def purge_decision(
         connection.execute(
             "DELETE FROM decision_archives WHERE project_id = ? AND decision_id = ?", scope
         )
+        connection.execute(
+            "DELETE FROM decision_positions WHERE project_id = ? AND decision_id = ?", scope
+        )
         connection.execute("DELETE FROM decisions WHERE project_id = ? AND id = ?", scope)
+
+
+def get_conflict_peers(
+    connection: sqlite3.Connection, project_id: str, decision_id: int
+) -> ConflictPeers:
+    position = get_position(connection, project_id, decision_id)
+    if position is None:
+        return []
+    return [
+        (peer_id, get_decision_evidence(connection, project_id, peer_id))
+        for peer_id, peer in active_positions(connection, project_id, position.key)
+        if peer_id != decision_id and peer.value != position.value
+    ]
 
 
 def search_decisions(
@@ -278,8 +380,9 @@ def search_decisions(
     project_id: str,
     query: str,
     limit: int = 10,
+    archived: bool = False,
 ) -> list[dict[str, int | str]]:
-    """Find active decisions that contain all the supplied words."""
+    """Find active or archived decisions that contain all the supplied words."""
     if len(query) > 512:
         raise ValueError("Search query must be at most 512 characters.")
     terms = re.findall(r"[^\W_]+", query)
@@ -298,15 +401,15 @@ def search_decisions(
         JOIN decisions AS d ON d.id = decision_search.rowid
         WHERE decision_search MATCH ?
           AND d.project_id = ?
-          AND NOT EXISTS (
+          AND EXISTS (
               SELECT 1
               FROM decision_archives AS a
               WHERE a.project_id = d.project_id AND a.decision_id = d.id
-          )
+          ) = ?
         ORDER BY bm25(decision_search), d.id
         LIMIT ?
         """,
-        (match_query, project_id, limit),
+        (match_query, project_id, archived, limit),
     ).fetchall()
 
     return [
