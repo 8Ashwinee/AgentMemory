@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import TypedDict
 from uuid import uuid4
 
+from .secret_filter import reject_secrets
 from .storage import get_decision
 
 
@@ -34,6 +35,10 @@ def save_checkpoint(
     payload: CheckpointPayload,
 ) -> Checkpoint:
     """Save a checkpoint in a caller-owned SQLite write transaction."""
+    reject_secrets(
+        request_key, payload["objective"], *payload["completed"],
+        *payload["remaining"], *payload["blockers"],
+    )
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS session_checkpoints (

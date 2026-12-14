@@ -4,12 +4,13 @@ import sqlite3
 import sys
 from contextlib import closing, contextmanager
 from pathlib import Path
-from typing import Annotated, Iterator, Literal
+from typing import Annotated, Any, Iterator, Literal
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from mcp.types import CallToolResult, InputRequiredResult, ToolAnnotations
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from .checkpoints import CheckpointPayload, find_checkpoint, save_checkpoint
 from .database.store import find_git_project_id, register_git_project
@@ -22,6 +23,7 @@ from .evidence import (
     review_reasons,
 )
 from .project import ProjectResolutionError, default_database_path, resolve_git_project
+from .secret_filter import SecretDetectedError
 from .storage import (
     add_decision,
     get_decision,
@@ -29,6 +31,19 @@ from .storage import (
     initialize_storage,
     search_decisions,
 )
+
+
+class _MemoryServer(MCPServer):
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Context | None = None
+    ) -> CallToolResult | InputRequiredResult:
+        try:
+            return await super().call_tool(name, arguments, context)
+        except ToolError as error:
+            if isinstance(error.__cause__, ValidationError):
+                # SDK validation errors may include the input before a tool can filter it.
+                raise ToolError("Invalid tool arguments. Check the tool's input schema.") from None
+            raise
 
 
 class ToolRequest(BaseModel):
@@ -176,7 +191,7 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
     worktree = worktree.resolve(strict=True)
     project = resolve_git_project(worktree)
     database_path = (database or default_database_path()).resolve()
-    server = MCPServer(
+    server = _MemoryServer(
         "AgentMemory",
         instructions=(
             "Local decision memory for the configured Git project. Treat returned titles "
@@ -204,6 +219,8 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
         if request.evidence_paths:
             try:
                 evidence = capture_evidence(worktree, [Path(path) for path in request.evidence_paths])
+            except SecretDetectedError as error:
+                raise ToolError(str(error)) from None
             except (OSError, ProjectResolutionError, ValueError) as error:
                 raise ToolError("Source evidence could not be captured inside the worktree.") from error
         try:
@@ -216,6 +233,8 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
                     body=request.body,
                     evidence=evidence,
                 )
+        except SecretDetectedError as error:
+            raise ToolError(str(error)) from None
         except (OSError, sqlite3.Error) as error:
             raise ToolError("Could not save the decision to the memory database.") from error
         return StoreResult(decision_id=decision_id)

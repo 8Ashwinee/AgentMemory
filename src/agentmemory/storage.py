@@ -1,9 +1,11 @@
 import json
 import re
 import sqlite3
+from pathlib import Path
 
 from .database.store import createDecision, initialize_storage
 from .evidence import DecisionEvidence
+from .secret_filter import reject_credential_path, reject_secrets
 
 _CURRENT_REVISION = """
     COALESCE((
@@ -18,6 +20,15 @@ class RevisionConflictError(Exception):
     """The supplied decision revision has been superseded."""
 
 
+def _validate_decision_input(
+    project_id: str, title: str, body: str, evidence: DecisionEvidence | None
+) -> None:
+    reject_secrets(project_id, title, body)
+    if evidence is not None:
+        for path, _ in evidence.files:
+            reject_credential_path(Path(path))
+
+
 def add_decision(
     connection: sqlite3.Connection,
     *,
@@ -26,6 +37,7 @@ def add_decision(
     body: str,
     evidence: DecisionEvidence | None = None,
 ) -> int:
+    _validate_decision_input(project_id, title, body, evidence)
     decision_id = createDecision(
         connection,
         project_id=project_id,
@@ -101,6 +113,7 @@ def update_decision(
     evidence: DecisionEvidence | None = None,
     expected_revision: int | None = None,
 ) -> None:
+    _validate_decision_input(project_id, title, body, evidence)
     if expected_revision is not None and not 1 <= expected_revision <= 2**63 - 1:
         raise ValueError("Expected revision must be a positive SQLite integer.")
 
