@@ -6,6 +6,13 @@ from typing import Annotated
 import typer
 
 from .database.store import find_git_project_id, register_git_project
+from .evidence import (
+    DecisionEvidence,
+    GitCheckout,
+    capture_evidence,
+    current_checkout,
+    review_reasons,
+)
 from .project import (
     GitProject,
     ProjectResolutionError,
@@ -16,6 +23,7 @@ from .storage import (
     add_decision,
     archive_decision,
     get_decision,
+    get_decision_evidence,
     initialize_storage,
     list_decision_revisions,
     search_decisions,
@@ -31,6 +39,10 @@ DatabaseOption = Annotated[
 ProjectOption = Annotated[
     str | None,
     typer.Option("--project", help="Explicit project ID. Defaults to the current Git worktree."),
+]
+EvidenceOption = Annotated[
+    list[Path] | None,
+    typer.Option("--evidence", help="Source file relative to the current directory. Repeat to add files."),
 ]
 
 
@@ -57,6 +69,47 @@ def _existing_project_id(connection: sqlite3.Connection, scope: str | GitProject
     return project_id
 
 
+def _capture_sources(paths: list[Path] | None) -> DecisionEvidence | None:
+    if not paths:
+        return None
+    try:
+        return capture_evidence(Path.cwd(), paths)
+    except (OSError, ProjectResolutionError, ValueError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+
+
+def _read_checkout() -> GitCheckout | None:
+    try:
+        return current_checkout(Path.cwd())
+    except (OSError, ProjectResolutionError):
+        return None
+
+
+def _review(checkout: GitCheckout | None, evidence: DecisionEvidence) -> list[str]:
+    if checkout is None:
+        return ["Current Git worktree could not be verified."]
+    try:
+        return review_reasons(checkout, evidence)
+    except ProjectResolutionError:
+        return ["Current Git history could not be verified."]
+
+
+def _show_provenance(evidence: DecisionEvidence) -> None:
+    typer.echo(f"Git commit: {evidence.commit}")
+    for path, _ in evidence.files:
+        typer.echo(f"Source: {path!r}")
+
+
+def _search_with_evidence(
+    connection: sqlite3.Connection, project_id: str, query: str, limit: int
+) -> list[tuple[dict[str, int | str], DecisionEvidence | None]]:
+    return [
+        (decision, get_decision_evidence(connection, project_id, int(decision["id"])))
+        for decision in search_decisions(connection, project_id=project_id, query=query, limit=limit)
+    ]
+
+
 @app.callback()
 def main() -> None:
     """Manage local project memory."""
@@ -68,8 +121,10 @@ def add(
     project: ProjectOption = None,
     title: str = typer.Option(..., "--title", help="Decision title."),
     body: str = typer.Option(..., "--body", help="Decision text."),
+    evidence: EvidenceOption = None,
 ) -> None:
     scope = _project_scope(project)
+    captured_evidence = _capture_sources(evidence)
     db_path = db if db is not None else default_database_path()
     try:
         if db is None:
@@ -85,6 +140,7 @@ def add(
                     project_id=project_id,
                     title=title,
                     body=body,
+                    evidence=captured_evidence,
                 )
     except (OSError, sqlite3.Error) as error:
         typer.echo("Could not save the decision to the memory database.", err=True)
@@ -103,8 +159,12 @@ def get(
 
     try:
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
+            connection.execute("BEGIN")
             project_id = _existing_project_id(connection, scope)
             decision = get_decision(connection, project_id, decision_id)
+            evidence = (
+                get_decision_evidence(connection, project_id, decision_id) if decision else None
+            )
     except LookupError:
         decision = None
     except sqlite3.Error:
@@ -114,6 +174,11 @@ def get(
     if decision is None:
         typer.echo("Decision not found.", err=True)
         raise typer.Exit(code=1)
+
+    if evidence is not None:
+        reasons = _review(_read_checkout(), evidence)
+        typer.echo(f"Needs review: {' '.join(reasons)}" if reasons else "Evidence verified.")
+        _show_provenance(evidence)
 
     typer.echo(decision["title"])
     typer.echo(decision["body"])
@@ -125,8 +190,10 @@ def update(
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
     title: str = typer.Option(..., "--title", help="New decision title."),
     body: str = typer.Option(..., "--body", help="New decision text."),
+    evidence: EvidenceOption = None,
 ) -> None:
     scope = _project_scope(project)
+    captured_evidence = _capture_sources(evidence)
     db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=rw"
 
     try:
@@ -139,6 +206,7 @@ def update(
                 decision_id=decision_id,
                 title=title,
                 body=body,
+                evidence=captured_evidence,
             )
     except LookupError:
         typer.echo("Decision not found.", err=True)
@@ -160,8 +228,16 @@ def history(
 
     try:
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
+            connection.execute("BEGIN")
             project_id = _existing_project_id(connection, scope)
             revisions = list_decision_revisions(connection, project_id, decision_id)
+            provenance = {
+                revision["revision_number"]: get_decision_evidence(
+                    connection, project_id, decision_id,
+                    revision_number=int(revision["revision_number"]),
+                )
+                for revision in revisions or []
+            }
     except LookupError:
         revisions = None
     except sqlite3.Error:
@@ -179,6 +255,9 @@ def history(
     for revision in revisions:
         typer.echo(f"Revision {revision['revision_number']}: {revision['title']}")
         typer.echo(revision["body"])
+        evidence = provenance[revision["revision_number"]]
+        if evidence is not None:
+            _show_provenance(evidence)
 
 @app.command()
 def archive(
@@ -221,19 +300,17 @@ def search(
 
     try:
         with closing(sqlite3.connect(f"{db_uri}?mode=ro", uri=True)) as connection:
+            connection.execute("BEGIN")
             project_id = _existing_project_id(connection, scope)
             search_ready = connection.execute("PRAGMA user_version").fetchone()[0] >= 1
             if search_ready:
-                decisions = search_decisions(
-                    connection, project_id=project_id, query=query, limit=limit
-                )
+                decisions = _search_with_evidence(connection, project_id, query, limit)
 
         if not search_ready:
             with closing(sqlite3.connect(f"{db_uri}?mode=rw", uri=True)) as connection:
                 initialize_storage(connection)
-                decisions = search_decisions(
-                    connection, project_id=project_id, query=query, limit=limit
-                )
+                connection.execute("BEGIN")
+                decisions = _search_with_evidence(connection, project_id, query, limit)
     except LookupError:
         decisions = []
     except ValueError as error:
@@ -247,6 +324,12 @@ def search(
         typer.echo("No matching decisions.")
         return
 
-    for decision in decisions:
+    checkout = _read_checkout() if any(evidence is not None for _, evidence in decisions) else None
+    for decision, evidence in decisions:
+        if evidence is not None:
+            reasons = _review(checkout, evidence)
+            if reasons:
+                typer.echo(f"{decision['id']}: Needs review. {' '.join(reasons)}")
+                continue
         typer.echo(f"{decision['id']}: {decision['title']}")
         typer.echo(decision["body"])

@@ -135,3 +135,104 @@ def test_recloning_at_the_same_path_does_not_inherit_memory(tmp_path, monkeypatc
     result = runner.invoke(app, ["get", "--db", str(db_path), "--id", "1"])
     assert result.exit_code == 1
     assert result.output.strip() == "Decision not found."
+
+
+def test_evidence_tracks_file_changes_and_revision_history(tmp_path, monkeypatch, git_worktrees):
+    first, linked, other = git_worktrees
+    monkeypatch.chdir(first)
+    runner = CliRunner()
+    db = str(tmp_path / "evidence.sqlite3")
+    (first / "docs").mkdir()
+    source = first / "docs" / "data model.txt"
+    source.write_text("original evidence", encoding="utf-8")
+    config = first / "config.txt"
+    config.write_text("original config", encoding="utf-8")
+
+    git(first, "add", "--", "docs/data model.txt", "config.txt")
+    git(
+        first, "-c", "user.name=AgentMemory Test", "-c", "user.email=test@example.invalid",
+        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=missing-hooks",
+        "commit", "--quiet", "-m", "Record sources",
+    )
+    commit = git(first, "rev-parse", "HEAD")
+    git(linked, "switch", "--quiet", "--detach", commit)
+
+    def invoke(command, *options, code=0):
+        result = runner.invoke(app, [command, "--db", db, *options])
+        assert result.exit_code == code, (result.output, result.exception)
+        return result.output
+
+    monkeypatch.chdir(first / "docs")
+    invoke("add", "--title", "Use SQLite", "--body", "Previously chosen storage",
+           "--evidence", "data model.txt")
+    monkeypatch.chdir(linked)
+    assert "Evidence verified." in invoke("get", "--id", "1")
+    assert f"Git commit: {commit}" in invoke("get", "--id", "1")
+    assert "Previously chosen storage" in invoke("search", "--query", "SQLite")
+
+    linked_source = linked / "docs" / "data model.txt"
+    linked_source.write_text("changed evidence", encoding="utf-8")
+    details = invoke("get", "--id", "1")
+    assert "Needs review: Source file changed: 'docs/data model.txt'." in details
+    assert "Previously chosen storage" in details
+    search = invoke("search", "--query", "SQLite")
+    assert "1: Needs review. Source file changed:" in search
+    assert "Previously chosen storage" not in search
+    assert "Use SQLite" not in search
+
+    invoke("update", "--id", "1", "--title", "Use SQLite", "--body", "Still pending review")
+    assert "Needs review:" in invoke("get", "--id", "1")
+    invoke(
+        "update", "--id", "1", "--title", "Use SQLite", "--body", "Rechecked storage",
+        "--evidence", "docs/data model.txt", "--evidence", "config.txt",
+    )
+    assert "Evidence verified." in invoke("get", "--id", "1")
+    assert "Rechecked storage" in invoke("search", "--query", "SQLite")
+
+    history = invoke("history", "--id", "1")
+    assert "Revision 1: Use SQLite" in history
+    assert "Previously chosen storage" in history
+    assert history.count(f"Git commit: {commit}") == 2
+
+    (linked / "config.txt").unlink()
+    assert "Source file missing: 'config.txt'." in invoke("get", "--id", "1")
+
+    monkeypatch.chdir(first)
+    assert "Source file changed: 'docs/data model.txt'." in invoke("get", "--id", "1")
+    monkeypatch.chdir(other)
+    assert invoke("get", "--id", "1", code=1).strip() == "Decision not found."
+
+
+def test_evidence_rejects_outside_paths_and_flags_unrelated_git_history(
+    tmp_path, monkeypatch, git_worktrees
+):
+    first, linked, _ = git_worktrees
+    source = first / "source.txt"
+    source.write_text("same contents", encoding="utf-8")
+    secret = tmp_path / "outside.txt"
+    secret.write_text("outside the worktree", encoding="utf-8")
+    runner = CliRunner()
+    db = tmp_path / "evidence.sqlite3"
+    args = ["add", "--db", str(db), "--title", "Decision", "--body", "Rationale", "--evidence"]
+    monkeypatch.chdir(first)
+    result = runner.invoke(app, [*args, "../outside.txt"])
+    assert result.exit_code == 2
+    assert "Cannot capture evidence" in result.output
+    assert not db.exists()
+
+    commit_args = [
+        "-c", "user.name=AgentMemory Test", "-c", "user.email=test@example.invalid",
+        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=missing-hooks",
+        "commit", "--quiet", "--allow-empty", "-m",
+    ]
+    git(first, *commit_args, "First branch")
+    result = runner.invoke(app, [*args, "source.txt"])
+    assert result.exit_code == 0, (result.output, result.exception)
+
+    (linked / "source.txt").write_text("same contents", encoding="utf-8")
+    git(linked, *commit_args, "Separate branch")
+    monkeypatch.chdir(linked)
+    result = runner.invoke(app, ["get", "--db", str(db), "--id", "1"])
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert "Recorded commit is outside the current Git history." in result.output
+    assert "Source file changed" not in result.output

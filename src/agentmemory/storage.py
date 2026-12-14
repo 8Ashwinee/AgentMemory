@@ -1,6 +1,9 @@
+import json
 import re
 import sqlite3
+
 from .database.store import createDecision, initialize_storage
+from .evidence import DecisionEvidence
 
 def add_decision(
     connection: sqlite3.Connection,
@@ -8,6 +11,7 @@ def add_decision(
     project_id: str,
     title: str,
     body: str,
+    evidence: DecisionEvidence | None = None,
 ) -> int:
     decision_id = createDecision(
         connection,
@@ -19,6 +23,8 @@ def add_decision(
     if decision_id is None:
         raise RuntimeError("SQLite did not return a decision ID.")
 
+    if evidence is not None:
+        _write_decision_evidence(connection, project_id, decision_id, evidence)
     return decision_id
 
 def get_decision(
@@ -68,6 +74,7 @@ def update_decision(
     decision_id: int,
     title: str,
     body: str,
+    evidence: DecisionEvidence | None = None,
 ) -> None:
     with connection:
         snapshot = connection.execute(
@@ -102,6 +109,21 @@ def update_decision(
 
         if snapshot.rowcount == 0:
             raise LookupError("Decision not found.")
+
+        prior_evidence = get_decision_evidence(connection, project_id, decision_id)
+        if prior_evidence is not None:
+            revision_number = connection.execute(
+                """
+                SELECT MAX(revision_number) FROM decision_revisions
+                WHERE project_id = ? AND decision_id = ?
+                """,
+                (project_id, decision_id),
+            ).fetchone()[0]
+            _write_decision_evidence(
+                connection, project_id, decision_id, prior_evidence, revision_number=revision_number
+            )
+        if evidence is not None:
+            _write_decision_evidence(connection, project_id, decision_id, evidence)
 
         connection.execute(
             """
@@ -211,3 +233,46 @@ def search_decisions(
         {"id": decision_id, "project_id": project, "title": title, "body": body}
         for decision_id, project, title, body in rows
     ]
+
+
+def get_decision_evidence(
+    connection: sqlite3.Connection,
+    project_id: str,
+    decision_id: int,
+    *,
+    revision_number: int = 0,
+) -> DecisionEvidence | None:
+    if connection.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'decision_evidence'"
+    ).fetchone() is None:
+        return None
+
+    row = connection.execute(
+        """
+        SELECT git_commit, sources FROM decision_evidence
+        WHERE project_id = ? AND decision_id = ? AND revision_number = ?
+        """,
+        (project_id, decision_id, revision_number),
+    ).fetchone()
+    if row is None:
+        return None
+    return DecisionEvidence(row[0], tuple((path, digest) for path, digest in json.loads(row[1])))
+
+
+def _write_decision_evidence(
+    connection: sqlite3.Connection,
+    project_id: str,
+    decision_id: int,
+    evidence: DecisionEvidence,
+    *,
+    revision_number: int = 0,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO decision_evidence (project_id, decision_id, revision_number, git_commit, sources)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (project_id, decision_id, revision_number)
+        DO UPDATE SET git_commit = excluded.git_commit, sources = excluded.sources
+        """,
+        (project_id, decision_id, revision_number, evidence.commit, json.dumps(evidence.files)),
+    )

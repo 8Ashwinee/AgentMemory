@@ -16,15 +16,14 @@ class GitProject:
     inode: str
 
 
-def resolve_git_project(directory: Path) -> GitProject:
-    """Resolve identity using Git metadata shared by the linked worktrees."""
+def run_git(directory: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    """Run a local Git query without repository overrides from the environment."""
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
+    env["GIT_NO_LAZY_FETCH"] = "1"
     try:
-        result = subprocess.run(
-            [
-                "git", "rev-parse", "--is-inside-work-tree",
-                "--path-format=absolute", "--git-common-dir",
-            ],
+        return subprocess.run(
+            ["git", *args],
             cwd=directory,
             env=env,
             capture_output=True,
@@ -38,6 +37,12 @@ def resolve_git_project(directory: Path) -> GitProject:
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ProjectResolutionError("Could not resolve the Git project.") from error
 
+
+def resolve_git_project(directory: Path) -> GitProject:
+    """Resolve identity using Git metadata shared by the linked worktrees."""
+    result = run_git(
+        directory, "rev-parse", "--is-inside-work-tree", "--path-format=absolute", "--git-common-dir"
+    )
     inside_worktree, _, common_dir_output = result.stdout.partition(b"\n")
     if result.returncode != 0 or inside_worktree.rstrip(b"\r") != b"true":
         raise ProjectResolutionError(
