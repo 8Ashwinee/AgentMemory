@@ -170,7 +170,7 @@ def test_search_tracks_updates_and_excludes_archives_and_other_projects(tmp_path
             connection,
             project_id="project-a",
             title="SQLite",
-            body="Original storage engine",
+            body="Original storage format",
         )
         foreign = add_decision(
             connection,

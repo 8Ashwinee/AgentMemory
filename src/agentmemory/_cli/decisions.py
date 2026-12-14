@@ -49,6 +49,7 @@ def add(
             db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with closing(sqlite3.connect(db_path)) as connection:
             initialize_storage(connection)
+            connection.execute("BEGIN IMMEDIATE")
             with connection:
                 project_id = (
                     scope if isinstance(scope, str) else register_git_project(connection, scope)

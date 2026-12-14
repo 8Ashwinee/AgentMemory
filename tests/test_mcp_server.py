@@ -160,6 +160,12 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
 
             async with client(linked, mode="legacy") as consumer:
                 assert consumer.protocol_version.startswith("2025-")
+                repeated = await consumer.call_tool("memory_store", {"request": {
+                    "title": "Use SQLite", "body": "Store decisions locally.",
+                    "decision_key": "database.engine", "decision_value": "sqlite", "evidence_paths": [source.name],
+                }})
+                assert not repeated.is_error, repeated.content
+                assert repeated.structured_content == {"decision_id": decision_id}
                 found = await consumer.call_tool(
                     "memory_get", {"request": {"decision_id": decision_id}}
                 )

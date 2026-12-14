@@ -12,6 +12,7 @@ from .conflicts import (
     normalize_value,
     write_position,
 )
+from .database.decision_duplicates import find_exact_active_decision
 from .database.store import createDecision, initialize_storage
 from .evidence import DecisionEvidence
 from .secret_filter import reject_credential_path, reject_secrets
@@ -57,6 +58,7 @@ def add_decision(
     decision_key: str | None = None,
     decision_value: str | None = None,
 ) -> int:
+    """Save a new decision or return the ID of an exact active match in this project."""
     _validate_decision_input(project_id, title, body, evidence)
     if (decision_key is None) != (decision_value is None):
         raise ValueError("A new decision position requires both a key and a value.")
@@ -64,6 +66,16 @@ def add_decision(
     if decision_key is not None and decision_value is not None:
         reject_secrets(decision_key)
         position = DecisionPosition(normalize_key(decision_key), normalize_value(decision_value))
+
+    # Hold the writer lock across the lookup and insert, even when called outside the CLI or MCP.
+    if not connection.in_transaction:
+        connection.execute("BEGIN IMMEDIATE")
+    existing_id = find_exact_active_decision(
+        connection, project_id=project_id, title=title, body=body, evidence=evidence, position=position,
+    )
+    if existing_id is not None:
+        return existing_id
+
     decision_id = createDecision(
         connection,
         project_id=project_id,

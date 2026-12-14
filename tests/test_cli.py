@@ -69,7 +69,9 @@ def test_unarchive_returns_decision_to_active_search_with_its_history(tmp_path):
     def invoke(command, *args, project="project-a"):
         return runner.invoke(app, [command, "--db", str(db_path), "--project", project, *args])
 
-    assert invoke("add", "--title", "Original approach", "--body", "Draft rationale").exit_code == 0
+    for _ in range(2):
+        saved = invoke("add", "--title", "Original approach", "--body", "Draft rationale")
+        assert saved.exit_code == 0 and saved.output.strip() == "Saved decision 1"
     assert invoke(
         "update", "--id", "1", "--title", "SQLite design", "--body", "Index project memory."
     ).exit_code == 0

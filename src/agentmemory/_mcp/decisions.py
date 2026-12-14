@@ -39,7 +39,7 @@ def register_decision_tools(
         read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False,
     ))
     def memory_store(request: StoreRequest) -> StoreResult:
-        """Save a decision, optionally with a shared key and comparable value."""
+        """Save a decision or return an exact active match's ID in this worktree's project."""
         check_binding()
         if not request.title.strip() or not request.body.strip():
             raise ToolError("Decision title and body must contain text.")
