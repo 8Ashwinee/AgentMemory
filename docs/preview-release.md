@@ -3,7 +3,7 @@
 - [x] Verify the Windows, Linux and macOS CI jobs on the same candidate commit. [Candidate `8995ebe` CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49294747246)
 - [ ] In an authenticated local Codex session, start in a temporary Git project with only the AgentMemory repository link. Record the Codex version, OS, tested AgentMemory revision and time to first handoff.
 - [ ] Store a synthetic decision and checkpoint. In a fresh session, read the decision and resume the checkpoint. Confirm a separate clone cannot retrieve them. Use this fixture for the preview demo.
-- [ ] Build the wheel and source archive from the candidate commit. Install each in a fresh Python 3.12 environment outside the source tree and verify both CLI entry points, database operations and the local MCP handshake.
+- [x] Build the wheel and source archive from the candidate commit. Install each in a fresh Python 3.12 environment outside the source tree and verify both CLI entry points, database operations and the local MCP handshake. [Three-platform LF package results](#lf-release-candidate-build)
 - [ ] Check the [installation guide](agent-setup.md), [local diagnostics](diagnostics.md), [contribution guide](../CONTRIBUTING.md) and [removal guide](uninstall.md). Describe hosted CI coverage separately from live coding-agent validation. Claude Code support stays pending until an authenticated handoff passes.
 - [ ] Review runtime dependencies and confirm the distribution archives contain no databases, local client settings or model files.
 - [ ] Publish the GitHub source preview after maintainer approval. Use the tested revision and list the environments validated by the live Codex handoff.
@@ -39,7 +39,7 @@ python scripts/check_release_artifacts.py dist/codex-preview-8995ebe/agentmemory
 
 The [hosted CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49294747246) passed the core suite and clean source setup for the same revision on Windows, Linux and macOS. The macOS job ran 74 tests with one optional model test skipped and verified all five MCP tools from the source checkout.
 
-Once the [macOS release artifacts workflow](../.github/workflows/macos-release-artifacts.yml) is on the default branch, open **Actions → macOS release artifacts → Run workflow**. Enter `8995ebefa4c34ef3e56a0795c7874b0601036c94` as `candidate_ref` to rebuild this candidate on the macOS runner. Leave the field blank to build the selected workflow revision. The job installs each package into a separate Python environment and logs the candidate commit and both SHA-256 digests. Compare those digests with the table above to confirm whether the rebuilt files match the local artifacts byte for byte. [GitHub manual workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+To repeat the [macOS release artifacts workflow](../.github/workflows/macos-release-artifacts.yml), open **Actions → macOS release artifacts → Run workflow**. Enter `8995ebefa4c34ef3e56a0795c7874b0601036c94` as `candidate_ref` to rebuild this candidate on the macOS runner. Leave the field blank to build the selected workflow revision. The job installs each package into a separate Python environment and logs the candidate commit and both SHA-256 digests. [GitHub manual workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 In an Ubuntu/WSL2 rehearsal, both workflow steps passed and both packages built from `8995ebe` passed the smoke checks. Their digests differed from the Windows-built files above.
 
@@ -47,9 +47,24 @@ In an Ubuntu/WSL2 rehearsal, both workflow steps passed and both packages built 
 | --- | --- | --- |
 | Windows 11, Python 3.12.15 | Passed | Passed |
 | Ubuntu 26.04 under WSL2, Python 3.12.15 | Passed | Passed |
-| macOS | Pending | Pending |
+| macOS | LF package tested below | LF package tested below |
 
 The four artifact installations passed dependency consistency checks and all CLI and MCP smoke checks. The installed MCP executable negotiated protocol `2026-07-28` in both environments. The Windows `doctor` uses its separate compatibility probe.
+
+### LF release candidate build
+
+The Windows and Ubuntu builds have the same archive member names. After normalizing CRLF to LF, the only remaining member content difference is the wheel's `RECORD`, which stores hashes of its files. To make the test inputs consistent, the Linux-built LF pair was retained under `dist/codex-preview-8995ebe-lf/`. Both of these exact files passed the clean install and MCP smoke checks on Windows 11 and Ubuntu 26.04 under WSL2.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `agentmemory_local-0.1.0-py3-none-any.whl` | `e77c2005d22513209fb264a362772deaed42abb9cf3b981e881a80ae6c5eedf8` |
+| `agentmemory_local-0.1.0.tar.gz` | `1b198ece009f5a8031e01eb83cd0dfb9f1d35aef6738cf3122fc98838ecdbb6a` |
+
+The source archive rebuilt on Windows with `git -c core.autocrlf=false -c core.eol=lf archive` matched the Linux source archive byte for byte. The Windows-built LF wheel had a different archive digest.
+
+The [macOS ARM64 workflow](https://github.com/emirhannavdar/AgentMemory/actions/runs/49298020025/job/151693259818) built `8995ebe` and produced both LF digests above. Each artifact passed a clean Python 3.12.15 installation, both CLI entry points, decision add/get, `doctor --mcp`, and MCP get/search and checkpoint/resume. The installed MCP executable negotiated protocol `2026-07-28`. The [first job](https://github.com/emirhannavdar/AgentMemory/actions/runs/49298020025/job/151682526472) never acquired a hosted runner. Attempt two passed, confirming the same LF package pair on Windows, Linux/WSL2, and macOS ARM64.
+
+On 2026-12-14, `uv lock --check` passed on the candidate. `uv audit --locked --no-dev` reported no known vulnerabilities or adverse project statuses in the 50 packages it audited.
 
 ## Verify handoff without model usage
 
