@@ -1,0 +1,57 @@
+name: macOS release artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_ref:
+        description: Release commit, tag, or branch to build (defaults to the selected workflow revision)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  package-smoke:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      PYTHON_VERSION: '3.12.15'
+    steps:
+      - name: Check out the validation tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.candidate_ref || github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+      - name: Build the wheel and source archive
+        shell: bash
+        run: |
+          source_dir="$RUNNER_TEMP/agentmemory-candidate"
+          artifact_dir="$RUNNER_TEMP/agentmemory-artifacts"
+          mkdir -p "$source_dir" "$artifact_dir"
+          git -C candidate rev-parse HEAD
+          git -C candidate archive HEAD | tar -x -C "$source_dir"
+          cd "$source_dir"
+          uv lock --check --python "$PYTHON_VERSION"
+          uv build --no-sources --python "$PYTHON_VERSION" --out-dir "$artifact_dir"
+      - name: Verify clean installs, CLI, and MCP
+        shell: bash
+        run: |
+          shopt -s nullglob
+          wheels=("$RUNNER_TEMP"/agentmemory-artifacts/*.whl)
+          sources=("$RUNNER_TEMP"/agentmemory-artifacts/*.tar.gz)
+          if [[ ${#wheels[@]} -ne 1 || ${#sources[@]} -ne 1 ]]; then
+            echo "Expected one wheel and one source archive." >&2
+            exit 1
+          fi
+          uv run --no-project --python "$PYTHON_VERSION" python scripts/check_release_artifacts.py \
+            "${wheels[0]}" "${sources[0]}" --python "$PYTHON_VERSION"

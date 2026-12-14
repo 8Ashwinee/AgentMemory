@@ -1,6 +1,6 @@
 # Codex source preview release checklist
 
-- [x] Verify the Windows, Linux and macOS CI jobs on the same candidate commit. [Candidate CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49265449781)
+- [x] Verify the Windows, Linux and macOS CI jobs on the same candidate commit. [Candidate `8995ebe` CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49294747246)
 - [ ] In an authenticated local Codex session, start in a temporary Git project with only the AgentMemory repository link. Record the Codex version, OS, tested AgentMemory revision and time to first handoff.
 - [ ] Store a synthetic decision and checkpoint. In a fresh session, read the decision and resume the checkpoint. Confirm a separate clone cannot retrieve them. Use this fixture for the preview demo.
 - [ ] Build the wheel and source archive from the candidate commit. Install each in a fresh Python 3.12 environment outside the source tree and verify both CLI entry points, database operations and the local MCP handshake.
@@ -21,6 +21,35 @@ uv audit --locked --no-dev
 Build with the version and revision you intend to release. Use separate Python 3.12 environments to install the wheel and source archive so a source checkout cannot mask a packaging issue. The dependency audit checks published advisories for the locked packages. It complements the manual review.
 
 The working-tree build passed this archive and clean-install check on Windows. Both distributions exposed the CLI commands and completed a SQLite read/write round trip and the five-tool MCP diagnostic. The exact public index lookup for `agentmemory-local` returned HTTP 404 on 2026-12-14. Package-name eligibility still needs confirmation before upload. [PyPI package lookup](https://pypi.org/pypi/agentmemory-local/json)
+
+### Candidate `8995ebe` artifacts
+
+Built the source archive from the tracked files of `8995ebefa4c34ef3e56a0795c7874b0601036c94` and built the wheel from that archive with Python 3.12.15. The build outputs are local under `dist/codex-preview-8995ebe/`.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `agentmemory_local-0.1.0-py3-none-any.whl` | `2bf1b341916c564dbef4d606e9cebbc8441e569b4de3cb2a74e03e21ab876a51` |
+| `agentmemory_local-0.1.0.tar.gz` | `814c21978210fa97a709f16fb2ead8b674f02c60ceadd2cfba4c096bdf671cff` |
+
+Use the smoke check to install each file into a separate Python 3.12 environment outside the source checkout. It checks archive contents, both installed entry points, `doctor --mcp`, CLI decision creation and retrieval, and MCP read, search and checkpoint resume through the installed server executable.
+
+```text
+python scripts/check_release_artifacts.py dist/codex-preview-8995ebe/agentmemory_local-0.1.0-py3-none-any.whl dist/codex-preview-8995ebe/agentmemory_local-0.1.0.tar.gz --python 3.12.15
+```
+
+The [hosted CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49294747246) passed the core suite and clean source setup for the same revision on Windows, Linux and macOS. The macOS job ran 74 tests with one optional model test skipped and verified all five MCP tools from the source checkout.
+
+Once the [macOS release artifacts workflow](../.github/workflows/macos-release-artifacts.yml) is on the default branch, open **Actions → macOS release artifacts → Run workflow**. Enter `8995ebefa4c34ef3e56a0795c7874b0601036c94` as `candidate_ref` to rebuild this candidate on the macOS runner. Leave the field blank to build the selected workflow revision. The job installs each package into a separate Python environment and logs the candidate commit and both SHA-256 digests. Compare those digests with the table above to confirm whether the rebuilt files match the local artifacts byte for byte. [GitHub manual workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+In an Ubuntu/WSL2 rehearsal, both workflow steps passed and both packages built from `8995ebe` passed the smoke checks. Their digests differed from the Windows-built files above.
+
+| Environment | Wheel | Source archive |
+| --- | --- | --- |
+| Windows 11, Python 3.12.15 | Passed | Passed |
+| Ubuntu 26.04 under WSL2, Python 3.12.15 | Passed | Passed |
+| macOS | Pending | Pending |
+
+The four artifact installations passed dependency consistency checks and all CLI and MCP smoke checks. The installed MCP executable negotiated protocol `2026-07-28` in both environments. The Windows `doctor` uses its separate compatibility probe.
 
 ## Verify handoff without model usage
 
