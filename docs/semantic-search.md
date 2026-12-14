@@ -51,7 +51,7 @@ Semantic and hybrid searches cache decision vectors on first use. Later searches
 
 Changing a title or body removes the corresponding cached vector in the same SQLite transaction. The next search computes the new vector. Archiving keeps the vector available for archived search. Permanent deletion removes the vector along with the decision. Searches can still use in-memory vectors when the database is read-only or another writer temporarily prevents a cache write.
 
-Both modes scan the selected project's vectors, so ranking time still grows with project size. The model uses up to 512 tokens per input.
+Both modes scan the selected project's vectors, so ranking time still grows with project size. The model uses up to 512 tokens per input. Local inference uses up to three ONNX Runtime threads to speed up filling an empty vector cache.
 
 The optional integration tests exercise the real model in English and Turkish and through MCP stdio. Run them after setup.
 

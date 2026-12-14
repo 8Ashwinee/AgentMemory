@@ -12,6 +12,7 @@ MODEL_REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
 MODEL_URL = f"https://huggingface.co/Xenova/multilingual-e5-small/resolve/{MODEL_REVISION}"
 MODEL_FILE = "onnx/model_quantized.onnx"
 TOKENIZER_FILE = "tokenizer.json"
+MAX_INFERENCE_THREADS = 3
 ARTIFACTS = {
     MODEL_FILE: "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
     TOKENIZER_FILE: "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
@@ -80,7 +81,7 @@ class _LocalEncoder:
             self.tokenizer.enable_padding(pad_id=1, pad_token="<pad>")
             onnxruntime.disable_telemetry_events()
             options = onnxruntime.SessionOptions()
-            options.intra_op_num_threads = 2
+            options.intra_op_num_threads = min(MAX_INFERENCE_THREADS, os.cpu_count() or 1)
             options.log_severity_level = 3
             self.session = onnxruntime.InferenceSession(
                 str(directory / MODEL_FILE), sess_options=options, providers=["CPUExecutionProvider"]
