@@ -31,6 +31,7 @@ _HAS_ARCHIVE = """
 """
 
 SearchMatch = tuple[dict[str, int | str], DecisionEvidence | None, ConflictPeers]
+SearchDocument = tuple[int, str, str]
 
 
 class RevisionConflictError(Exception):
@@ -124,7 +125,7 @@ def _archive_expression(connection: sqlite3.Connection) -> str:
 
 def list_search_documents(
     connection: sqlite3.Connection, project_id: str, *, archived: bool
-) -> list[tuple[int, str, str]]:
+) -> list[SearchDocument]:
     """Read current decision text for a single project and archive state."""
     return connection.execute(
         f"""
@@ -381,19 +382,23 @@ def search_decisions(
     query: str,
     limit: int = 10,
     archived: bool = False,
+    strict_query: bool = True,
 ) -> list[dict[str, int | str]]:
     """Find active or archived decisions that contain all the supplied words."""
     if len(query) > 512:
         raise ValueError("Search query must be at most 512 characters.")
     terms = re.findall(r"[^\W_]+", query)
-    if not terms:
-        raise ValueError("Search query must contain at least one letter or digit.")
-    if len(terms) > 32:
-        raise ValueError("Search query must contain at most 32 words.")
     if not 1 <= limit <= 100:
         raise ValueError("Search limit must be between 1 and 100.")
+    if strict_query:
+        if not terms:
+            raise ValueError("Search query must contain at least one letter or digit.")
+        if len(terms) > 32:
+            raise ValueError("Search query must contain at most 32 words.")
+    elif not terms:
+        return []
 
-    match_query = " AND ".join(f'"{term}"' for term in terms)
+    match_query = " AND ".join(f'"{term}"' for term in terms[:32])
     rows = connection.execute(
         """
         SELECT d.id, d.project_id, d.title, d.body

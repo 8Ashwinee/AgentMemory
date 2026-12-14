@@ -1,4 +1,4 @@
-# Local semantic search
+# Local semantic and hybrid search
 
 Install the optional CPU runtime and download the pinned multilingual E5 model once. Setup downloads about 135 MB of public model and tokenizer files and verifies their SHA-256 checksums. It takes no API key and does not access the memory database.
 
@@ -15,11 +15,27 @@ uv run --offline --extra semantic agentmemory search --semantic --query "How can
 
 Search embeds the query and the current decision texts on the CPU. It compares their normalized vectors by cosine similarity. The existing FTS5 search remains the default. Both modes apply the selected project and archive state. Git evidence and decision conflict checks still determine which content can be shown. Add `--archived` to search archived decisions from the CLI.
 
+## Hybrid search
+
+Use `--hybrid` to combine FTS5 keyword matches with semantic matches.
+
+```powershell
+uv run --offline --extra semantic agentmemory search --hybrid --query "SQLITE_BUSY" --limit 5
+```
+
+Hybrid search uses Reciprocal Rank Fusion. Each candidate earns a contribution of `1 / (60 + rank)` from each ranking that returns it. The two contributions are added for decisions found by both searches, and ties favor the FTS5 rank and then the decision ID. Each ranker has a candidate window of four times the requested limit, bounded between 20 and 100. When no FTS5 matches exist, the semantic ranking supplies the results. [Reciprocal Rank Fusion paper](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf)
+
+Hybrid mode uses the same local model files as semantic search. Its FTS5 component uses the first 32 words of the query and is skipped if there are no words. The CLI can build a missing FTS5 index for older databases on first use. For MCP hybrid search on an older database, first run `agentmemory search` against that database to build the index.
+
+## MCP
+
 For MCP, install the optional dependencies in the local environment that launches `agentmemory-mcp`. The configured Git worktree still determines the project. Use the existing `memory_search` tool with this request.
 
 ```json
 {"request":{"query":"How can I pick up where I left off?","mode":"semantic","limit":5}}
 ```
+
+Use `"mode":"hybrid"` in the request to combine both rankings.
 
 The model lives under the standard local AgentMemory data directory. Set `AGENTMEMORY_MODEL_DIR` in the CLI or MCP server environment to use another location. SQLite backups contain the source decisions. Run model setup separately on a new installation.
 

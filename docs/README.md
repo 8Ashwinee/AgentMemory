@@ -8,7 +8,7 @@ Phase 0 research and design, as of 2026-12-11. Architectural designs and decisio
 - [MCP stdio setup and tools](MCP.md)
 - [Decision revisions, archiving and deletion](decision-revisions.md)
 - [Decision conflict review](decision-conflicts.md)
-- [Local semantic search](semantic-search.md)
+- [Local semantic and hybrid search](semantic-search.md)
 - [SQLite backup and restore](database-backup.md)
 - [Roadmap](ROADMAP.md)
 - [MVP scope](MVP.md)

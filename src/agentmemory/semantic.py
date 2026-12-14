@@ -12,10 +12,12 @@ from urllib.request import urlopen
 
 from .project import default_database_path
 from .storage import (
+    SearchDocument,
     SearchMatch,
     decision_search_match,
     get_decision,
     list_search_documents,
+    search_decisions,
 )
 
 MODEL_REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
@@ -28,6 +30,7 @@ ARTIFACTS = {
 }
 MAX_DOCUMENT_CHARACTERS = 8192
 BATCH_SIZE = 16
+RRF_RANK_CONSTANT = 60
 
 
 class SemanticSearchError(Exception):
@@ -128,21 +131,7 @@ def _load_encoder(directory: Path) -> _LocalEncoder:
     return _LocalEncoder(directory)
 
 
-def semantic_search(
-    db_uri: str, project_id: str, query: str, limit: int, *, archived: bool = False
-) -> list[SearchMatch]:
-    query = query.strip()
-    if not query or len(query) > 512:
-        raise ValueError("Semantic search requires 1–512 query characters.")
-    if not 1 <= limit <= 100:
-        raise ValueError("Search limit must be between 1 and 100.")
-
-    with closing(sqlite3.connect(db_uri, uri=True)) as connection:
-        connection.execute("BEGIN")
-        documents = list_search_documents(connection, project_id, archived=archived)
-    if not documents:
-        return []
-
+def _rank_semantic(documents: list[SearchDocument], query: str, limit: int) -> list[SearchDocument]:
     encoder = _load_encoder(model_directory())
     query_vector = encoder.encode([f"query: {query}"])[0]
 
@@ -156,12 +145,65 @@ def semantic_search(
                 if math.isfinite(score):
                     yield score, document
 
-    ranked = heapq.nlargest(limit, scored_documents(), key=lambda item: (item[0], -item[1][0]))
+    return [
+        document
+        for _, document in heapq.nlargest(limit, scored_documents(), key=lambda item: (item[0], -item[1][0]))
+    ]
+
+
+def _fuse_rankings(lexical: list[SearchDocument], semantic: list[SearchDocument]) -> list[SearchDocument]:
+    """Fuse the ranks with equal weights and keep one result per decision ID."""
+    documents = {}
+    scores: dict[int, float] = {}
+    lexical_ranks = {document[0]: rank for rank, document in enumerate(lexical, start=1)}
+    for ranking in (lexical, semantic):
+        for rank, document in enumerate(ranking, start=1):
+            decision_id = document[0]
+            documents[decision_id] = document
+            scores[decision_id] = scores.get(decision_id, 0.0) + 1 / (RRF_RANK_CONSTANT + rank)
+
+    ordered_ids = sorted(
+        scores, key=lambda decision_id: (-scores[decision_id], lexical_ranks.get(decision_id, math.inf), decision_id)
+    )
+    return [documents[decision_id] for decision_id in ordered_ids]
+
+
+def semantic_search(
+    db_uri: str, project_id: str, query: str, limit: int, *,
+    archived: bool = False, hybrid: bool = False,
+) -> list[SearchMatch]:
+    query = query.strip()
+    if not query or len(query) > 512:
+        raise ValueError("Semantic search requires 1–512 query characters.")
+    if not 1 <= limit <= 100:
+        raise ValueError("Search limit must be between 1 and 100.")
+
+    candidate_limit = min(100, max(20, 4 * limit)) if hybrid else limit
+    lexical: list[SearchDocument] = []
+    with closing(sqlite3.connect(db_uri, uri=True)) as connection:
+        connection.execute("BEGIN")
+        documents = list_search_documents(connection, project_id, archived=archived)
+        if not documents:
+            return []
+        if hybrid:
+            lexical = [
+                (int(row["id"]), str(row["title"]), str(row["body"]))
+                for row in search_decisions(
+                    connection, project_id=project_id, query=query, limit=candidate_limit,
+                    archived=archived, strict_query=False,
+                )
+            ]
+
+    ranked = _rank_semantic(documents, query, candidate_limit)
+    if hybrid:
+        ranked = _fuse_rankings(lexical, ranked)
     matches = []
     with closing(sqlite3.connect(db_uri, uri=True)) as connection:
         connection.execute("BEGIN")
-        for _, (decision_id, title, body) in ranked:
+        for decision_id, title, body in ranked:
             current = get_decision(connection, project_id, decision_id, archived=archived)
             if current is not None and (current["title"], current["body"]) == (title, body):
                 matches.append(decision_search_match(connection, project_id, current, archived=archived))
+                if len(matches) == limit:
+                    break
     return matches

@@ -41,7 +41,7 @@ Read tools open SQLite in read-only mode. The first successful write registers t
 
 To make a decision comparable, pass `decision_key` and `decision_value` together in the `memory_store` request. Active decisions with different values for the same key and valid evidence in the receiving worktree are marked `needs_review` in get, search, and resume results. The review reason identifies a competing decision by ID. Use the CLI to inspect and resolve [decision conflicts](decision-conflicts.md).
 
-Pass `"mode": "semantic"` in the `memory_search` request to use the [optional local semantic model](semantic-search.md). Lexical search remains the default and requires no model.
+Pass `"mode": "semantic"` in the `memory_search` request to use the optional local model, or `"mode": "hybrid"` to combine semantic and FTS5 rankings. Lexical search remains the default and requires no model. [Local search modes](semantic-search.md)
 
 Use a new `request_key` for each checkpoint. If a call must be retried, send the same key with the same request to receive the same IDs. Include a prior `session_id` to append a checkpoint to that session. Keep handoff notes short and deliberately select any decision IDs to include. Resume returns saved notes and the current status of the linked decisions. It flags a checkpoint for review and withholds its notes if the recorded commit cannot be established as part of the receiving checkout's history.
 

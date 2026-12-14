@@ -20,6 +20,8 @@ Updated **2026-12-14**. Current phase **Phase 2 — Agent Integration**.
 - Added [archived decision search and reactivation](decision-revisions.md#archive-and-reactivate-a-decision). The CLI can find and reactivate a scoped decision while preserving its ID, revisions and evidence.
 - Added [decision conflict review](decision-conflicts.md) for different values under a shared key. Detection uses current decisions in the same project and evaluates Git and file evidence for the receiving checkout. CLI search and MCP reads flag conflicts and withhold conflicting decision content.
 - Added [optional local semantic search](semantic-search.md) to the CLI and MCP using quantized multilingual E5 on CPU. Search ranks the selected project's decision texts with cosine similarity without storing vectors. The real-model fixture compares English and Turkish queries against the default FTS5 search.
+- Added [hybrid search](semantic-search.md#hybrid-search) to the CLI and MCP. Reciprocal Rank Fusion combines the FTS5 and offline semantic rankings, deduplicates decisions and retains the project, archive, evidence and conflict checks.
+- Split CLI command groups and MCP tool handlers into internal modules. The existing CLI and MCP entry points, command output and tool schemas were checked against the pre-refactor behavior.
 
 To search an existing database:
 
