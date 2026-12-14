@@ -85,6 +85,26 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
         )
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS decision_positions (
+            project_id TEXT NOT NULL,
+            decision_id INTEGER NOT NULL,
+            revision_number INTEGER NOT NULL CHECK (revision_number >= 0),
+            decision_key TEXT NOT NULL,
+            decision_value TEXT NOT NULL,
+            PRIMARY KEY (project_id, decision_id, revision_number),
+            FOREIGN KEY (project_id, decision_id) REFERENCES decisions (project_id, id)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX IF NOT EXISTS decision_positions_current_topic
+        ON decision_positions (project_id, decision_key, decision_id)
+        WHERE revision_number = 0
+        """
+    )
     _initialize_decision_search(connection)
 
 

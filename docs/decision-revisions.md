@@ -13,9 +13,21 @@ If another caller has already updated the decision, the guarded write exits with
 
 Existing scripts can continue to call `update` without `--expected-revision`. Those writes preserve history and apply without comparing the caller's revision.
 
-## Archive or permanently delete a decision
+## Archive and reactivate a decision
 
-Use `archive` to remove a decision from active results while retaining its history. Use `purge` for permanent deletion from the selected database. Pass the exact decision ID and confirm with `--yes`.
+Use `archive` to remove a decision from active results while retaining its history. Search archived decisions with `--archived` and use `unarchive` to make a decision active again.
+
+```powershell
+uv run agentmemory archive --id 1
+uv run agentmemory search --archived --query "SQLite"
+uv run agentmemory unarchive --id 1
+```
+
+Reactivating a decision preserves its ID, revision history and evidence. The usual Git and file evidence checks apply when the active decision is retrieved again. Repeating `unarchive` on an active decision succeeds without changing the record.
+
+## Permanently delete a decision
+
+Use `purge` for permanent deletion from the selected database. Pass the exact decision ID and confirm with `--yes`.
 
 ```powershell
 uv run agentmemory purge --id 1 --yes
