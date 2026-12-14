@@ -25,6 +25,8 @@ Configure your MCP client's local stdio server with the installed executable and
 
 On Linux or macOS the executable is `.venv/bin/agentmemory-mcp`. To use a particular existing database, add `"--db", "<absolute SQLite path>"` to the argument list or set `AGENTMEMORY_DB` in the host configuration. The default database is the same user-local file used by the CLI. If you used a named `--project` with the CLI, those records stay in their named scope. The MCP server uses the automatic Git scope.
 
+For a local setup check, run `uv run --offline agentmemory doctor --mcp` from the Git worktree. This verifies that the local server can start and expose its tools. [Installation diagnostics](diagnostics.md)
+
 ## Tool arguments
 
 Each call takes one `request` object.

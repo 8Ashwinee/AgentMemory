@@ -18,7 +18,7 @@ Planning baseline 2026-12-11. Delivery and performance targets are proposals. Th
 - **Dependencies:** Approval of Phase 0 and relevant ADRs, FTS5 on distributions and named Python/Git baselines.
 - **Acceptance:** One CLI writes, reads and updates fixture decisions with correct eligibility. Two processes preserve data under retries and contention. Recovery and deletion verified.
 - **Risks:** Path binding, permissions, FTS tokenization and SQLite busy behavior.
-- **Checklist:** [ ] Scaffold and schema. [ ] Implement scoped CLI. [ ] Test Windows/Linux/macOS. [ ] Verify backup and purge.
+- **Checklist:** [x] Scaffold and schema. [x] Implement scoped CLI. [x] Verify backup and purge on Windows. [ ] Verify Linux and macOS.
 
 ## Phase 2 — Agent Integration
 
@@ -27,16 +27,16 @@ Planning baseline 2026-12-11. Delivery and performance targets are proposals. Th
 - **Dependencies:** Phase 1, supported SDK and real Claude Code/Codex builds.
 - **Acceptance:** A receiving host resumes the correct checkpoint with withheld stale decisions explained, under budget and without project leaks.
 - **Risks:** Host versions, plugin settings, startup failures and low voluntary checkpoint use.
-- **Checklist:** [ ] SDK compatibility. [ ] Live host handoff. [ ] A/B compare against a manual note. [ ] Publish configuration and diagnostics drafts.
+- **Checklist:** [x] Windows SDK interoperability and live Codex handoff. [x] Local configuration and diagnostics guide. [ ] Authenticated Claude Code handoff. [ ] A/B compare against a manual note.
 
 ## Phase 3 — Intelligent and Reliable Memory
 
 - **Objective:** Improve retrieval and review with measured evidence.
-- **Deliverables:** Cross-lineage conflict review, better ranking and deduplication. Optional local hybrid search spike using sqlite-vec and a CPU-compatible model.
+- **Deliverables:** Cross-lineage conflict review, search ranking and deduplication. Local hybrid search uses optional CPU embeddings and a SQLite vector cache. A vector extension remains an option for larger corpora.
 - **Dependencies:** Benchmark fixture, representative queries and evidence quality labels.
 - **Acceptance:** Review actions remain deterministic, no degradation of isolation or eligibility, measured value before committing a model dependency.
 - **Risks:** False conflicts, reindex cost, cross-platform model packaging and budget growth.
-- **Checklist:** [ ] Prioritize measured misses. [ ] Compare lexical/hybrid. [ ] Stabilize conflict review and archive behavior. [ ] Document decisions.
+- **Checklist:** [x] Implement conflict review, optional semantic and hybrid search, and vector caching. [x] Compare search modes on the synthetic retrieval fixture. [ ] Verify retrieval quality on independent and larger datasets. [ ] Measure context and token budgets. [ ] Evaluate deduplication.
 
 ## Phase 4 — Open Source Release
 

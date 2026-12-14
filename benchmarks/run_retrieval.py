@@ -100,6 +100,11 @@ async def measure(
             cache = await measure_cache(client, mode, database, limit)
 
     names = {decision_id: name for name, decision_id in ids.items()}
+    unrelated = [
+        decisions
+        for query, (_, decisions) in zip(QUERIES, first_round, strict=True)
+        if not query.relevant and not query.expects_review
+    ]
     return {
         "startup_ms": round(startup_ms, 2),
         "cold_first_query_ms": round(cold_ms, 2),
@@ -107,6 +112,8 @@ async def measure(
         "vector_cache": cache,
         "database_growth_bytes": database.stat().st_size - initial_db_bytes,
         "relevance": summarize_relevance(first_round, limit),
+        "unrelated_queries": len(unrelated),
+        "empty_unrelated_queries": sum(not decisions for decisions in unrelated),
         "review_hits_first_round": review_hits,
         "safety_violations": violations,
         "queries": {

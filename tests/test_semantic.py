@@ -32,7 +32,7 @@ def test_semantic_search_ranks_paraphrases_and_preserves_scope(tmp_path, monkeyp
         def encode(self, texts):
             seen.extend(texts)
             return [
-                (1, 0) if text.startswith(("query:", "passage: SQLite")) else (0, 1)
+                (1, 0) if text.startswith(("query:", "passage: SQLite", "passage: Archived", "passage: Use a")) else (0, 1)
                 for text in texts
             ]
 
@@ -118,7 +118,7 @@ def test_hybrid_search_fuses_both_rankings_without_duplicates_or_scope_leaks(tmp
             scores = {
                 "query: SQLITE_BUSY": 1,
                 "passage: Retry a locked writer": 1,
-                "passage: Database writes": 0.9,
+                "passage: Database writes": 0.98,
                 "passage: SQLITE_BUSY SQLITE_BUSY SQLITE_BUSY": 0,
             }
             return [
@@ -165,6 +165,56 @@ def test_hybrid_search_backfills_legacy_fts_and_handles_queries_without_words(tm
         assert result.output.startswith("1: Operator")
     with closing(sqlite3.connect(db)) as connection:
         assert connection.execute("PRAGMA user_version").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("mode", ["--semantic", "--hybrid"])
+def test_model_search_abstains_and_does_not_fill_with_weak_neighbors(tmp_path, monkeypatch, mode):
+    db = tmp_path / "memory.sqlite3"
+    with closing(sqlite3.connect(db)) as connection, connection:
+        initialize_storage(connection)
+        for title in ("Primary", "Another relevant", "Weak neighbor"):
+            add_decision(connection, project_id="a", title=title, body="Decision details.")
+
+    class Encoder:
+        def encode(self, texts):
+            vectors = {
+                "query: greenhouse": (1, 0),
+                "query: workflow": (0, 1),
+                "passage: Primary": (0.78, 0.96),
+                "passage: Another relevant": (0.79, 0.94),
+                "passage: Weak neighbor": (0.78, 0.90),
+            }
+            return [vectors[text.split("\n", 1)[0]] for text in texts]
+
+    monkeypatch.setattr(semantic, "_load_encoder", lambda _: Encoder())
+    runner = CliRunner()
+    args = ["search", "--db", str(db), "--project", "a", mode, "--limit", "3", "--query"]
+    empty = runner.invoke(app, [*args, "greenhouse"])
+    assert empty.exit_code == 0 and empty.output.strip() == "No matching decisions."
+    ranked = runner.invoke(app, [*args, "workflow"])
+    assert ranked.exit_code == 0, ranked.output
+    assert ranked.output.splitlines()[::2] == ["1: Primary", "2: Another relevant"]
+
+
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_identifier_requires_a_literal_anchor_in_the_selected_scope(tmp_path, monkeypatch, hybrid):
+    db = tmp_path / "memory.sqlite3"
+    with closing(sqlite3.connect(db)) as connection, connection:
+        initialize_storage(connection)
+        add_decision(connection, project_id="a", title="OTHER ONLY", body="Partial token match.")
+        add_decision(connection, project_id="b", title="OTHER_ONLY", body="Other project.")
+        archived = add_decision(connection, project_id="a", title="RETIRED_FORMAT", body="Old format.")
+        archive_decision(connection, project_id="a", decision_id=archived)
+
+    class Encoder:
+        def encode(self, texts):
+            return [(1,) for _ in texts]
+
+    monkeypatch.setattr(semantic, "_load_encoder", lambda _: Encoder())
+    assert semantic.semantic_search(db, "a", "other_only", 3, hybrid=hybrid) == []
+    assert semantic.semantic_search(db, "a", "retired_format", 3, hybrid=hybrid) == []
+    ranked = semantic.semantic_search(db, "a", "retired_format", 3, hybrid=hybrid, archived=True)
+    assert [entry[0]["id"] for entry in ranked] == [archived]
 
 
 def test_setup_checks_artifact_hash_before_publishing_and_reuses_valid_files(tmp_path, monkeypatch):
@@ -225,3 +275,9 @@ def test_real_model_finds_english_and_turkish_paraphrases_offline(tmp_path, monk
         hybrid = runner.invoke(app, [*args, "--hybrid"])
         assert hybrid.exit_code == 0, hybrid.output
         assert hybrid.output == ranked.output
+
+    for query in ("Thermal insulation for greenhouse windows", "What galaxies can we see with a telescope?"):
+        for mode in ("--semantic", "--hybrid"):
+            unrelated = runner.invoke(app, ["search", "--db", str(db), "--project", "a", mode, "--query", query])
+            assert unrelated.exit_code == 0, unrelated.output
+            assert unrelated.output.strip() == "No matching decisions."
