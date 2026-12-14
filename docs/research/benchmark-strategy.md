@@ -1,6 +1,6 @@
 # Benchmark strategy
 
-Proposed methodology for the full handoff and scale evaluation. The [local retrieval benchmark](retrieval-benchmark.md) compares the search modes through a small synthetic MCP fixture. Source review date 2026-12-11.
+Proposed methodology for the full handoff and scale evaluation. The [local retrieval benchmark](retrieval-benchmark.md) compares search modes, and the [context budget benchmark](handoff-budget-benchmark.md) measures size and fact retention in a synthetic MCP handoff. Source review date 2026-12-11.
 
 ## Objectives and controls
 
