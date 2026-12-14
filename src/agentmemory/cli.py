@@ -1,20 +1,60 @@
 import sqlite3
-import typer
-
 from contextlib import closing
 from pathlib import Path
-from .storage import add_decision, initialize_storage
+from typing import Annotated
+
+import typer
+
+from .database.store import find_git_project_id, register_git_project
+from .project import (
+    GitProject,
+    ProjectResolutionError,
+    default_database_path,
+    resolve_git_project,
+)
 from .storage import (
     add_decision,
+    archive_decision,
     get_decision,
     initialize_storage,
-    update_decision,
     list_decision_revisions,
-    archive_decision,
     search_decisions,
+    update_decision,
 )
 
 app = typer.Typer()
+
+DatabaseOption = Annotated[
+    Path | None,
+    typer.Option("--db", envvar="AGENTMEMORY_DB", help="Override the shared SQLite database path."),
+]
+ProjectOption = Annotated[
+    str | None,
+    typer.Option("--project", help="Explicit project ID. Defaults to the current Git worktree."),
+]
+
+
+def _project_scope(project: str | None) -> str | GitProject:
+    if project is not None:
+        if not project.strip() or project.startswith("git:"):
+            typer.echo("Use a non-empty project ID outside the reserved git: namespace.", err=True)
+            raise typer.Exit(code=2)
+        return project
+
+    try:
+        return resolve_git_project(Path.cwd())
+    except (ProjectResolutionError, OSError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
+
+
+def _existing_project_id(connection: sqlite3.Connection, scope: str | GitProject) -> str:
+    if isinstance(scope, str):
+        return scope
+    project_id = find_git_project_id(connection, scope)
+    if project_id is None:
+        raise LookupError("Project has no saved decisions.")
+    return project_id
 
 
 @app.callback()
@@ -24,34 +64,49 @@ def main() -> None:
 
 @app.command()
 def add(
-    db: Path = typer.Option(..., "--db", help="SQLite database path."),
-    project: str = typer.Option(..., "--project", help="Project ID."),
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
     title: str = typer.Option(..., "--title", help="Decision title."),
     body: str = typer.Option(..., "--body", help="Decision text."),
 ) -> None:
-    with closing(sqlite3.connect(db)) as connection:
-        initialize_storage(connection)
-        decision_id = add_decision(
-            connection,
-            project_id=project,
-            title=title,
-            body=body,
-        )
-        connection.commit()
+    scope = _project_scope(project)
+    db_path = db if db is not None else default_database_path()
+    try:
+        if db is None:
+            db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with closing(sqlite3.connect(db_path)) as connection:
+            initialize_storage(connection)
+            with connection:
+                project_id = (
+                    scope if isinstance(scope, str) else register_git_project(connection, scope)
+                )
+                decision_id = add_decision(
+                    connection,
+                    project_id=project_id,
+                    title=title,
+                    body=body,
+                )
+    except (OSError, sqlite3.Error) as error:
+        typer.echo("Could not save the decision to the memory database.", err=True)
+        raise typer.Exit(code=1) from error
 
     typer.echo(f"Saved decision {decision_id}")
 
 @app.command()
 def get(
-    db: Path = typer.Option(..., "--db", help="SQLite database path."),
-    project: str = typer.Option(..., "--project", help="Project ID."),
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
 ) -> None:
-    db_uri = f"{db.resolve().as_uri()}?mode=ro"
+    scope = _project_scope(project)
+    db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=ro"
 
     try:
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
-            decision = get_decision(connection, project, decision_id)
+            project_id = _existing_project_id(connection, scope)
+            decision = get_decision(connection, project_id, decision_id)
+    except LookupError:
+        decision = None
     except sqlite3.Error:
         typer.echo("Could not read the memory database.", err=True)
         raise typer.Exit(code=1)
@@ -65,20 +120,22 @@ def get(
 
 @app.command()
 def update(
-    db: Path = typer.Option(..., "--db", help="SQLite database path."),
-    project: str = typer.Option(..., "--project", help="Project ID."),
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
     title: str = typer.Option(..., "--title", help="New decision title."),
     body: str = typer.Option(..., "--body", help="New decision text."),
 ) -> None:
-    db_uri = f"{db.resolve().as_uri()}?mode=rw"
+    scope = _project_scope(project)
+    db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=rw"
 
     try:
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
+            project_id = _existing_project_id(connection, scope)
             initialize_storage(connection)
             update_decision(
                 connection,
-                project_id=project,
+                project_id=project_id,
                 decision_id=decision_id,
                 title=title,
                 body=body,
@@ -94,15 +151,19 @@ def update(
 
 @app.command()
 def history(
-    db: Path = typer.Option(..., "--db", help="SQLite database path."),
-    project: str = typer.Option(..., "--project", help="Project ID."),
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
 ) -> None:
-    db_uri = f"{db.resolve().as_uri()}?mode=ro"
+    scope = _project_scope(project)
+    db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=ro"
 
     try:
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
-            revisions = list_decision_revisions(connection, project, decision_id)
+            project_id = _existing_project_id(connection, scope)
+            revisions = list_decision_revisions(connection, project_id, decision_id)
+    except LookupError:
+        revisions = None
     except sqlite3.Error:
         typer.echo("Could not read decision history.", err=True)
         raise typer.Exit(code=1)
@@ -121,18 +182,20 @@ def history(
 
 @app.command()
 def archive(
-    db: Path = typer.Option(..., "--db", help="SQLite database path."),
-    project: str = typer.Option(..., "--project", help="Project ID."),
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
     decision_id: int = typer.Option(..., "--id", min=1, help="Decision ID."),
 ) -> None:
-    db_uri = f"{db.resolve().as_uri()}?mode=rw"
+    scope = _project_scope(project)
+    db_uri = f"{(db or default_database_path()).resolve().as_uri()}?mode=rw"
 
     try:
         with closing(sqlite3.connect(db_uri, uri=True)) as connection:
+            project_id = _existing_project_id(connection, scope)
             initialize_storage(connection)
             archive_decision(
                 connection,
-                project_id=project,
+                project_id=project_id,
                 decision_id=decision_id,
             )
     except LookupError:
@@ -147,28 +210,32 @@ def archive(
 
 @app.command()
 def search(
-    db: Path = typer.Option(..., "--db", help="SQLite database path."),
-    project: str = typer.Option(..., "--project", help="Project ID."),
+    db: DatabaseOption = None,
+    project: ProjectOption = None,
     query: str = typer.Option(..., "--query", help="Words to search for."),
     limit: int = typer.Option(10, "--limit", min=1, max=100, help="Maximum results."),
 ) -> None:
     """Search active decisions in a project."""
-    db_uri = db.resolve().as_uri()
+    scope = _project_scope(project)
+    db_uri = (db or default_database_path()).resolve().as_uri()
 
     try:
         with closing(sqlite3.connect(f"{db_uri}?mode=ro", uri=True)) as connection:
+            project_id = _existing_project_id(connection, scope)
             search_ready = connection.execute("PRAGMA user_version").fetchone()[0] >= 1
             if search_ready:
                 decisions = search_decisions(
-                    connection, project_id=project, query=query, limit=limit
+                    connection, project_id=project_id, query=query, limit=limit
                 )
 
         if not search_ready:
             with closing(sqlite3.connect(f"{db_uri}?mode=rw", uri=True)) as connection:
                 initialize_storage(connection)
                 decisions = search_decisions(
-                    connection, project_id=project, query=query, limit=limit
+                    connection, project_id=project_id, query=query, limit=limit
                 )
+    except LookupError:
+        decisions = []
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2) from error
