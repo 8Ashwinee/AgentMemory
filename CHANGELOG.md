@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased — v0.1.0rc1
+## Unreleased
+
+- Discover existing projects with a consent-based scan of committed source and Git history. Trace additions, removals and reversions, check file activity and inspect likely test relationships.
+- Review evidence in the CLI or dashboard. Save reviewed decisions, link existing records, record verified fixes or dismiss candidates.
+- Retrieve bounded Git evidence through three read-only MCP tools. Existing search and resume continue to use saved memory.
+- Use Quick start and Agents to check local client registrations and verify the installed MCP server.
+
+See the [Git Intelligence guide](docs/git-history-intelligence.md) for limits, review semantics and removal instructions.
+
+## v0.1.0rc1
 
 First Codex release candidate. The package version is 0.1.0rc1.
 

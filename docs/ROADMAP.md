@@ -1,5 +1,16 @@
 # Roadmap
 
+## Git Intelligence contribution tracks
+
+| Area | Next outcome |
+| --- | --- |
+| Evidence | [Follow exact renames across commits](https://github.com/emirhannavdar/AgentMemory/issues/37) without conflating reused paths. |
+| Context | [Measure what survives small MCP budgets](https://github.com/emirhannavdar/AgentMemory/issues/36) and keep unknown reasons distinct from omitted answers. |
+| Coverage | Improve package-level evidence for monorepos and surface gaps in static analysis. |
+| Usability | Help newcomers reproduce a scan and inspect the evidence without sharing private repository data. |
+
+Find [open contribution tasks](https://github.com/emirhannavdar/AgentMemory/issues) or [propose a workflow](https://github.com/emirhannavdar/AgentMemory/discussions/categories/ideas). These are directions for contributors, without a promised release date.
+
 ## Current preview milestone
 
 Git discovery is available from source. Next, validate larger mixed-language histories, measure omitted citations under tight budgets and improve recognition of renamed modules. Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
