@@ -103,12 +103,21 @@ def backup_worker(memory: Dashboard):
     stop = Event()
 
     def poll():
+        retry_delay = 1
         while not stop.is_set():
             try:
                 run_due(memory)
-            except FAILURES:
-                logging.getLogger(__name__).warning("Automatic backup check failed. Will retry.")
-            stop.wait(60)
+            except FAILURES as error:
+                # A transient policy lock can outlast a short MCP session.
+                # Snapshot failures still use the persisted five-minute delay.
+                logging.getLogger(__name__).warning(
+                    "Backup policy check failed (%s). Retrying in %ds.", type(error).__name__, retry_delay,
+                )
+                stop.wait(retry_delay)
+                retry_delay = min(60, retry_delay * 2)
+            else:
+                retry_delay = 1
+                stop.wait(60)
 
     worker = Thread(target=poll, name="agentmemory-backup", daemon=True)
     worker.start()

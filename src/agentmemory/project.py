@@ -26,6 +26,7 @@ def run_git(directory: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
             ["git", *args],
             cwd=directory,
             env=env,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=5,
             check=False,

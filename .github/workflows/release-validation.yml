@@ -53,12 +53,15 @@ jobs:
         with:
           name: validated-pair
           path: candidate
-      - name: Verify checksums, core tests and isolated setup
-        run: |
-          uv run --no-project --python 3.12 python scripts/release_gate.py candidate
-          uv sync --locked --python 3.12
-          uv run --locked --no-sync pytest -q -rs
-          uv run --locked --no-sync python scripts/check_clean_install.py
+      # Separate steps preserve every native command's exit code on PowerShell.
+      - name: Verify candidate checksums
+        run: uv run --no-project --python 3.12 python scripts/release_gate.py candidate
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.12
+      - name: Run core tests
+        run: uv run --locked --offline --no-sync pytest -q -rs
+      - name: Verify isolated setup
+        run: uv run --locked --offline --no-sync python scripts/check_clean_install.py
       - name: Test both distributions in fresh environments
         shell: bash
         run: |
