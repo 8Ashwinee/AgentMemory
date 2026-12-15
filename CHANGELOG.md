@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview newly staged files with `git scan --uncommitted` before committing, even when the working copy has changed again.
 - Discover existing projects with a consent-based scan of committed source and Git history. Trace additions, removals and reversions, check file activity and inspect likely test relationships.
 - Review evidence in the CLI or dashboard. Save reviewed decisions, link existing records, record verified fixes or dismiss candidates.
 - Retrieve bounded Git evidence through three read-only MCP tools. Existing search and resume continue to use saved memory.

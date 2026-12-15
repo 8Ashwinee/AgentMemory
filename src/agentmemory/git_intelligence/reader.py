@@ -66,6 +66,12 @@ def decode(raw):
         return ""
 
 
+def in_scope(path, prefix, quick):
+    if prefix and not path.startswith(prefix + "/"):
+        return False
+    return not quick or path.split("/")[-1] in {"package.json", "pyproject.toml"}
+
+
 class Reader:
     def __init__(self, root, cancel=None):
         self.root = root
@@ -145,9 +151,7 @@ class Reader:
                 self.metrics["skipped"] += 1
                 self.gaps.add("Excluded or unsafe paths")
                 continue
-            if prefix and not path.startswith(prefix + "/"):
-                continue
-            if quick and path.split("/")[-1] not in {"package.json", "pyproject.toml"}:
+            if not in_scope(path, prefix, quick):
                 continue
             if len(files) >= MAX_FILES:
                 self.gaps.add("File count limit")
@@ -156,12 +160,11 @@ class Reader:
             files[path] = oid.decode()
         return files
 
-    def blobs(self, ids):
+    def blobs(self, ids, *, remaining=MAX_TOTAL):
         if not ids:
             return
         batch = lambda keys: "".join(k + "\n" for k in keys).encode()
         sizes = self.git("cat-file", "--batch-check", stdin=batch(ids))
-        remaining = MAX_TOTAL
         wanted = []
         for row in sizes.splitlines():
             fields = row.split()

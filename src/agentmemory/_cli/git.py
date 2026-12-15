@@ -51,7 +51,7 @@ def scan(
     auto: bool = False,
     as_json: Json = False,
 ):
-    """Store local HEAD structure and history metadata. Working edits require --uncommitted (temporary only)."""
+    """Scan HEAD. Use --uncommitted to preview working edits and staged additions without saving."""
 
     def execute(memory):
         config = options(limit, prefix, quick, auto, exclude)
