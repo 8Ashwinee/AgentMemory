@@ -16,10 +16,30 @@ from ..storage import RevisionConflictError
 from ..usage import usage_report
 from .backups import restore_snapshot, storage_info
 from .data import Dashboard
+from .agents import agent_summary, probe
 from .schedule import configure, run_due, status
 
 
 ASSETS = {
+    "/agents.js": ("agents.js", "text/javascript"),
+    "/agents.css": ("agents.css", "text/css"),
+    "/inter.woff2": ("inter.woff2", "font/woff2"),
+    "/mark.svg": ("mark.svg", "image/svg+xml"),
+    "/theme.js": ("theme.js", "text/javascript"),
+    "/icons.js": ("icons.js", "text/javascript"),
+    "/modal.js": ("modal.js", "text/javascript"),
+    "/navigation.js": ("navigation.js", "text/javascript"),
+    "/records.js": ("records.js", "text/javascript"),
+    "/palette.js": ("palette.js", "text/javascript"),
+    "/handoff.js": ("handoff.js", "text/javascript"),
+    "/activity.js": ("activity.js", "text/javascript"),
+    "/workspace.css": ("workspace.css", "text/css"),
+    "/overview.js": ("overview.js", "text/javascript"),
+    "/tokens.css": ("tokens.css", "text/css"),
+    "/shell.css": ("shell.css", "text/css"),
+    "/overview.css": ("overview.css", "text/css"),
+    "/records.css": ("records.css", "text/css"),
+    "/components.css": ("components.css", "text/css"),
     "/": ("index.html", "text/html"),
     "/dashboard.css": ("dashboard.css", "text/css"),
     "/dashboard.js": ("dashboard.js", "text/javascript"),
@@ -34,6 +54,9 @@ ASSETS = {
 
 
 class LocalServer(ThreadingHTTPServer):
+    # A browser can open several connections at once for local UI modules.
+    request_queue_size = 32
+
     def __init__(self, dashboard: Dashboard, port: int):
         self.dashboard = dashboard
         self.token = secrets.token_urlsafe(32)
@@ -87,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, "Open the current link printed by the dashboard command.")
         try:
             if self.command == "GET":
+                if self.path == "/api/agents":
+                    return self._send(200, agent_summary(self.server.dashboard))
                 if self.path == "/api/health":
                     return self._send(200, analyze(self.server.dashboard))
                 if self.path == "/api/plugins":
@@ -129,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 131072 or self.headers.get_content_type() != "application/json":
                 return self._send(400, "Invalid request.")
             fields = json.loads(self.rfile.read(size))
+            if self.path == "/api/agents/check" and fields == {}:
+                return self._send(200, probe(self.server.dashboard))
             if self.path == "/api/plugins" and isinstance(fields, dict):
                 return self._send(200, plugins_api(self.server.dashboard, fields))
             if self.path == "/api/settings":

@@ -14,7 +14,7 @@ async function addExportPlugins(actions) {
 function pluginCard(spec) {
   const card = element("details", "", "checkRow");
   const summary = element("summary");
-  const state = spec.enabled ? "Enabled" : "Disabled";
+  const state = spec.type === "invalid" ? "Invalid" : spec.enabled ? "Enabled" : "Disabled";
   summary.append(element("span", spec.name), element("span", state, "status " + (spec.enabled ? "healthy" : "info")));
   card.append(summary, element("p", spec.description));
   if (spec.type !== "invalid") {
@@ -38,28 +38,22 @@ function pluginCard(spec) {
     actions.append(check);
   }
   const remove = element("button", "Remove");
-  remove.onclick = () => {
-    const cancel = element("button", "Cancel");
-    const confirm = element("button", "Confirm removal", "review");
-    const original = Array.from(actions.children);
-    cancel.onclick = () => actions.replaceChildren(...original);
-    confirm.onclick = () => managePlugins({action: "remove", name: spec.name, confirm: true});
-    actions.replaceChildren(cancel, confirm);
-    cancel.focus();
-  };
+  remove.onclick = () => ask("Remove plugin?", spec.name, "Remove", () =>
+    managePlugins({action: "remove", name: spec.name, confirm: true}));
   actions.append(remove);
   card.append(actions);
   return card;
 }
 
 async function managePlugins(fields) {
-  const current = revision;
-  const controls = detail.querySelectorAll("button, input");
+  const current = generation;
+  const controls = surface.querySelectorAll("button, input");
   for (const button of controls) button.disabled = true;
-  $("#message").textContent = "";
+  $("#notice").textContent = "";
   try {
     const specs = await api("plugins", fields);
-    if (current !== revision) return;
+    if (current !== generation) return;
+    if (fields) notify("Plugins updated");
     const file = element("input");
     file.type = "file";
     file.accept = ".toml";
@@ -69,35 +63,33 @@ async function managePlugins(fields) {
       file.value = "";
       if (!selected) return;
       if (!selected.name.toLowerCase().endsWith(".toml") || selected.size > 16384) {
-        $("#message").textContent = "Select a TOML file up to 16 KiB.";
+        $("#notice").textContent = "Select a TOML file up to 16 KiB.";
         return;
       }
       try {
         const toml = new TextDecoder("utf-8", {fatal:true}).decode(await selected.arrayBuffer());
-        if (current === revision) await managePlugins({action: "install", toml});
+        if (current === generation) await managePlugins({action: "install", toml});
       } catch {
-        if (current === revision) $("#message").textContent = "Cannot read this UTF-8 file.";
+        if (current === generation) $("#notice").textContent = "Cannot read this UTF-8 file.";
       }
     };
     const add = element("button", "Import TOML", "primary");
     add.onclick = () => file.click();
-    detail.replaceChildren(element("p", "Local templates and health rules for this project. Review each import before enabling it."), add, file);
+    const toolbar = element("div", "", "reportTools");
+    toolbar.append(element("span", "Project templates and health rules start disabled. Review each file before enabling it."), add, file);
+    surface.replaceChildren(toolbar);
     for (const [kind, title] of [["health-rule","Health rules"], ["export","Export templates"], ["invalid","Invalid plugins"]]) {
       const group = specs.filter(item => item.type === kind);
       if (!group.length && kind === "invalid") continue;
-      detail.append(element("h3", title));
-      if (!group.length) detail.append(element("p", "None installed.", "meta"));
-      for (const spec of group) detail.append(pluginCard(spec));
+      surface.append(element("h3", title));
+      if (!group.length) surface.append(element("p", "None installed.", "meta"));
+      for (const spec of group) surface.append(pluginCard(spec));
     }
   } catch (error) {
-    if (current === revision) $("#message").textContent = fields?.action === "install" ?
+    if (!fields && current === generation) surface.replaceChildren();
+    if (current === generation) $("#notice").textContent = fields?.action === "install" ?
       "Import failed. Use plugin validate to check the file and check for a duplicate name." : error.message;
   } finally {
     for (const button of controls) button.disabled = false;
   }
 }
-
-$("#plugins").onclick = () => {
-  openPanel("Project plugins", false);
-  managePlugins();
-};

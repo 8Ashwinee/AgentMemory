@@ -45,7 +45,7 @@ function settingsSchedule(target, schedule) {
 
 function renderSettings(settings, schedule) {
   const editor = element("form");
-  detail.replaceChildren(editor);
+  surface.replaceChildren(editor);
   const archive = settingsGroup(editor, "Archiving");
   const days = preference(archive, "Suggest after (days)", "archive_days", settings.archive_days);
   const auto = preference(archive, "Archive eligible decisions on startup", "auto_archive", settings.auto_archive);
@@ -65,7 +65,9 @@ function renderSettings(settings, schedule) {
   const saveButton = element("button", "Save preferences", "primary");
   const feedback = element("p");
   feedback.setAttribute("role", "status");
+  saveButton.type = "submit";
   editor.append(saveButton, feedback);
+  watchChanges(editor);
   editor.onsubmit = async event => {
     event.preventDefault();
     if (saveButton.disabled) return;
@@ -77,11 +79,14 @@ function renderSettings(settings, schedule) {
     feedback.textContent = "Saving…";
     try {
       settings = await api("settings", fields);
+      if (!editor.isConnected) return;
       preferences = settings;
       $("#sort").value = settings.sort;
       page = 0;
-      render();
-      await load();
+      watchChanges(editor);
+      editor.removeAttribute("data-changed");
+      notify("Preferences saved");
+      if (!surface.querySelector("[data-changed]")) await load();
       feedback.textContent = "Preferences saved.";
     } catch (error) {
       feedback.textContent = error.message;
@@ -89,17 +94,17 @@ function renderSettings(settings, schedule) {
       for (const control of editor.elements) control.disabled = false;
     }
   };
-  settingsSchedule(settingsGroup(detail), schedule);
+  settingsSchedule(settingsGroup(surface), schedule);
 }
 
-$("#settings").onclick = async () => {
-  openPanel("Project settings", false);
-  const current = revision;
-  detail.append(element("p", "Loading settings…"));
+async function showSettings() {
+  surface.replaceChildren();
+  const current = generation;
+  surface.append(element("p", "Loading settings…"));
   try {
     const data = await api("settings");
-    if (revision === current) renderSettings(data.settings, data.schedule);
+    if (generation === current) renderSettings(data.settings, data.schedule);
   } catch (error) {
-    if (revision === current) detail.replaceChildren(element("p", error.message));
+    if (generation === current) surface.replaceChildren(element("p", error.message));
   }
 };

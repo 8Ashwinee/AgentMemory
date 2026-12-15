@@ -36,6 +36,7 @@ $("#extra").onclick = () => {
     input.value = $("#search").value.slice(0, 1024);
     label.append(input);
     lookup.append(label, element("button", "Find solutions", "primary"));
+    lookup.querySelector("button").type = "submit";
     detail.append(lookup);
     lookup.onsubmit = event => {
       event.preventDefault();
@@ -77,12 +78,12 @@ async function relatedErrors(query, excludeId) {
 }
 
 async function download(format, actions, plugin = null) {
-  const message = $("#message");
+  const message = dialog.open ? $("#message") : $("#notice");
   message.textContent = "Preparing download…";
   for (const button of actions.children) button.disabled = true;
   try {
     const data = plugin ? await api("plugins", {action: "export", name: plugin}) : await api("export/" + format);
-    if (!actions.isConnected || !dialog.open) return;
+    if (!actions.isConnected || !dialog.open && !surface.contains(actions)) return;
     if (data.count) {
       const link = element("a");
       link.href = URL.createObjectURL(new Blob([data.content], {type: "text/plain;charset=utf-8"}));

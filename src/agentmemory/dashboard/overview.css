@@ -1,0 +1,39 @@
+.Overview {display:grid; grid-template-columns:minmax(0,1.48fr) minmax(0,1fr); gap:20px}
+.stats {grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:18px 0}
+.stats button {display:grid; justify-content:start; justify-items:start; gap:8px; padding:0 22px; border:none; background:var(--ghost); border-radius:0}
+.stats button+button {border-left:1px solid var(--line)}
+.stats span,.result,.checkCount {display:flex; align-items:center; gap:9px}
+.stats span {color:var(--muted); font-weight:480}
+.stats strong,.result strong,.savedTokens {font-size:28px; letter-spacing:-.9px; line-height:1.18; font-weight:600}
+.sectionTitle {padding:13px 18px 10px 20px}
+.sectionTitle h2 {display:flex; align-items:center; flex-wrap:wrap; gap:5px 14px}
+.sectionTitle small {font-weight:420; letter-spacing:normal}
+.sectionTitle button {margin-right:-6px}
+.result {margin:0 20px 14px; min-height:34px; font-size:17px; font-weight:570; flex-wrap:wrap}
+.result span {font-size:12px; color:var(--muted); font-weight:430}
+.result small {margin-left:auto; font-weight:470}
+.result svg {width:21px; height:21px}
+.checkCount {margin:0 20px; justify-content:space-between; font-size:13px; color:var(--muted); border-top:1px solid var(--line); padding:8px 0}
+.checkCount strong {color:var(--fg)}
+.Overview .panel:not(.stats) {padding-bottom:9px}
+.recent {border:0; border-top:1px solid var(--line); border-radius:0; padding:12px 20px; gap:12px; background:var(--ghost); width:100%; text-align:left; justify-content:start}
+.recent strong {font-weight:500}
+.recent svg {color:var(--muted); width:16px}
+.recent small {font-weight:420; margin-top:3px}
+.recent>:last-child {margin-left:auto}
+.recent:focus-visible,.stats button:focus-visible {outline-offset:-3px}
+@media(max-width:1140px) {
+  .Overview {gap:14px; grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)}
+  .stats button {padding:0 15px}
+  .recent {padding:12px 14px; gap:8px}
+}
+@media(max-width:740px) {
+  .Overview {grid-template-columns:minmax(0,1fr)}
+  .stats {grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:18px}
+  .stats button {gap:5px}
+  .stats button:nth-child(3) {border-left:0}
+  .stats strong {font-size:23px}
+
+  .result small {margin-left:0}
+  .sectionTitle {padding:10px 14px}
+}

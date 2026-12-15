@@ -1,0 +1,45 @@
+.tools {margin-bottom:15px}
+.query {position:relative; flex:1}
+.query svg {position:absolute; top:11px; left:12px; color:var(--muted)}
+.query input {width:100%; padding-left:38px}
+.tools select {font-size:13px; max-width:30%}
+.tools select,.query input {height:39px}
+.record,.row {display:grid; align-items:center; min-width:0}
+.record {grid-template-columns:minmax(0,1fr) 44px; border-top:1px solid var(--line)}
+.row {grid-template-columns:minmax(0,1fr) 21% 96px; gap:14px; width:100%; padding:15px 16px; border:0; background:var(--ghost); text-align:left}
+.row>span {min-width:0}
+.row small {margin-top:4px; font-weight:420}
+.row strong {font-size:14px; font-weight:550}
+.row .meta {font:12px var(--mono)}
+.labels {padding-block:10px; background:var(--soft); color:var(--muted); font-size:12px; border-radius:var(--radius) var(--radius) 0 0; padding-right:60px}
+.labels .meta {font:inherit}
+.labels>span:last-child {display:none}
+.icon-more {stroke-width:3}
+.record:hover,.record button.row:hover {background:var(--soft)}
+.status {display:inline-flex; width:fit-content; align-items:center; font-size:12px; padding:3px 8px; line-height:1.4; font-weight:510; color:var(--muted); background:var(--soft); border-radius:5px; flex-shrink:0}
+.healthy,.active {color:var(--accent)}
+.status:is(.healthy,.active) {background:var(--tint)}
+.review,.warning,.needs_attention {color:var(--warning)}
+.status:is(.review,.warning) {background:var(--warm)}
+.critical {color:var(--danger)}
+footer {border-top:1px solid var(--line); padding:10px 14px; color:var(--muted); font-size:13px; gap:6px}
+footer span {margin-right:auto}
+footer button {padding:6px; min-height:32px}
+@media(max-width:740px) {
+  .tools {gap:8px}
+  .tools select {flex:1; max-width:49%}
+  .query {flex-basis:100%}
+  .row {grid-template-columns:minmax(0,1fr) 70px; padding-inline:12px; gap:8px}
+  .labels {padding-right:56px}
+  .row .meta {display:none}
+  .status {font-size:11px; padding:3px 5px}
+  .record {grid-template-columns:minmax(0,1fr) 42px}
+}
+
+@media(max-width:620px) {
+  .record strong.ellipsis,.recent strong.ellipsis {
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+    white-space:normal; overflow-wrap:anywhere
+  }
+  .more {min-height:44px}
+}

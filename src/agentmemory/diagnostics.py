@@ -94,7 +94,7 @@ async def _probe_mcp(worktree: Path, database: Path) -> tuple[str, set[str]]:
 
     parameters = StdioServerParameters(
         command=sys.executable,
-        args=server_args(worktree, database),
+        args=[*server_args(worktree, database), "--diagnostic"],
         cwd=worktree,
     )
     # The SDK subprocess needs a real file descriptor even when CLI output is captured.

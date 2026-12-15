@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" width="1280" height="280" role="img" aria-labelledby="title desc">
+  <title id="title">AgentMemory</title>
+  <desc id="desc">Local project memory for coding agents. Two Git worktrees share a decision and an independent clone stays separate.</desc>
+  <rect width="1280" height="280" rx="18" fill="#101212"/>
+  <g transform="translate(64 72) scale(1.42)">
+      <rect width="48" height="48" rx="11" fill="#5ee4b0"/>
+  <path fill="#0b211a" d="M5 34 17 11h7L12 34zm11 0 12-23h7L23 34zm11 0 9-17 7 17h-7l-1-4-2 4z"/>
+  </g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <text x="155" y="130" font-size="70" font-weight="650" letter-spacing="-3" fill="#fafafa">AgentMemory</text>
+    <text x="65" y="198" font-size="32" letter-spacing="-.7" fill="#c2c8c6">Local project memory for coding agents</text>
+  </g>
+  <g fill="none" stroke-width="3">
+    <path d="M790 81H1280 M790 207H1280" stroke="#39413f"/>
+    <path d="M881 81C948 81 912 145 986 145H1088C1165 145 1121 81 1195 81" stroke="#5ee4b0"/>
+    <path d="M881 81H1195" stroke="#5ee4b0"/>
+    <g stroke="#5ee4b0" fill="#101212">
+      <circle cx="881" cy="81" r="10"/><circle cx="1040" cy="81" r="10"/>
+      <circle cx="1195" cy="81" r="10"/><circle cx="1040" cy="145" r="10" fill="#5ee4b0"/>
+    </g>
+    <g fill="#101212" stroke="#697471">
+      <circle cx="881" cy="207" r="9"/><circle cx="979" cy="207" r="9"/><circle cx="1143" cy="207" r="9"/>
+    </g>
+  </g>
+</svg>

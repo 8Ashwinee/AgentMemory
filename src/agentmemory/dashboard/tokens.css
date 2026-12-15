@@ -1,0 +1,53 @@
+/* Hallmark | custom | AgentMemory | app | technical | decision and session review */
+/* Critique: keep navigation quiet and make unresolved memory easy to find. */
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("inter.woff2") format("woff2");
+}
+:root {
+  color-scheme: dark;
+  --sans: Inter, system-ui, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+  --bg: #0e0f10;
+  --rail: #151617;
+  --box: #151617;
+  --soft: #202224;
+  --hover: #26282a;
+  --line: #2d3032;
+  --edge: #3d4043;
+  --field: #707578;
+  --fg: #f1f2f3;
+  --muted: #a6aaae;
+  --accent: #5ee4b0;
+  --accent-ink: #092c21;
+  --tint: #18352b;
+  --warning: #f5bf71;
+  --warm: #372d1e;
+  --danger: #ff918a;
+  --veil: rgb(0 0 0 / 58%);
+  --ghost: transparent;
+  --radius: 8px;
+  --side: 244px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fdfefd;
+  --rail: #f6f7f8;
+  --box: #feffff;
+  --soft: #f4f5f6;
+  --hover: #e9ebee;
+  --line: #e2e4e7;
+  --edge: #ccd0d4;
+  --field: #84888b;
+  --fg: #181b1f;
+  --muted: #60666e;
+  --accent: #087659;
+  --accent-ink: #f3fff8;
+  --tint: #e0f4ea;
+  --warning: #8c5004;
+  --warm: #fff1d8;
+  --danger: #b33128;
+  --veil: rgb(14 19 24 / 35%);
+}

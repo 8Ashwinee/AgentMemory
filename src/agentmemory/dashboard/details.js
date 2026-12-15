@@ -14,16 +14,6 @@ function section(title, value) {
   if (value?.length) detail.append(element("h3", title), element("p", value));
 }
 
-function openPanel(title, editing) {
-  revision++;
-  $("#dialogTitle").textContent = title;
-  $("#message").textContent = "";
-  detail.replaceChildren();
-  form.hidden = !editing;
-  if (!dialog.open) dialog.showModal();
-  dialog.scrollTop = 0;
-}
-
 async function inspect(item) {
   openPanel(item.title, false);
   const current = revision;
@@ -38,6 +28,8 @@ async function inspect(item) {
     for (const [index, checkpoint] of item.checkpoints.entries()) {
       const notes = checkpoint.notes;
       section("Checkpoint " + (item.checkpoints.length - index), notes.objective);
+      section("Checkpoint ID", checkpoint.id);
+      detail.append(resumeButton(checkpoint));
       section("Completed", notes.completed.join("\n"));
       section("Next steps", notes.remaining.join("\n"));
       section("Blockers", notes.blockers.join("\n"));
@@ -79,10 +71,12 @@ async function inspect(item) {
 async function save(action, fields, button) {
   const current = revision;
   button.disabled = true;
+  dialog.setAttribute("aria-busy","true");
   try {
     await api(action, fields);
     if (current !== revision) return;
     dialog.close();
+    notify("Memory updated");
     if (action === "update" || action === "error-update") {
       await load();
       const items = action === "update" ? groups.Decisions : groups.Errors;
@@ -90,6 +84,8 @@ async function save(action, fields, button) {
       if (saved && current === revision) inspect(saved);
       return;
     }
+    if (action === "error") view = "Errors";
+    $("#filter").value = "";
     if (action === "add" || action === "restore") view = "Decisions";
     $("#search").value = "";
     $("#sort").value = action === "resolve" ? "priority" : preferences.sort;
@@ -98,6 +94,7 @@ async function save(action, fields, button) {
   } catch (error) {
     if (current === revision) $("#message").textContent = error.message;
   } finally {
+    dialog.removeAttribute("aria-busy");
     button.disabled = false;
   }
 }
@@ -122,7 +119,7 @@ function showForm(item, error = false) {
   const originalBody = body.value;
   submit.textContent = item ? "Save changes" : "Save " + kind;
   if (item && !error) section("Revision " + item.revision, "Saving keeps the previous version in history.");
-  $("#cancel").onclick = () => item ? inspect(item) : dialog.close();
+  $("#cancel").onclick = () => guard(() => item ? inspect(item) : dialog.close());
   form.onsubmit = event => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -143,6 +140,7 @@ function showForm(item, error = false) {
     }
     save(item ? "update" : "add", fields, submit);
   };
+  originalDraft = draft();
   title.focus();
 }
 
@@ -158,9 +156,9 @@ function compareChoices(item) {
   }
   const resolve = element("button", "Keep " + item.value + " and archive " + alternatives.length, "primary related");
   resolve.onclick = () => {
-    if (confirm("Archive the listed alternatives? You can restore them in Archive.")) {
+    ask("Resolve conflict?", "You can restore the archived alternatives from Archive.", "Resolve", () => {
       save("resolve", {id:item.id, key:item.key, versions}, resolve);
-    }
+    });
   };
   detail.append(resolve);
 }
