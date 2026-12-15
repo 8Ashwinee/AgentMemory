@@ -1,11 +1,12 @@
 const destinations = {
   Overview: ["Overview","Overview"], Decisions: ["Decisions","Decisions"], Sessions: ["Sessions","Sessions"],
   Conflicts: ["Conflicts","Conflicts"], Errors: ["Error Memory","Errors"], Archive: ["Archive","Archive"],
+  discovery: ["Git Intelligence","branch"],
   health: ["Memory Health","pulse"], usage: ["Usage & Token Savings","chart"], plugins: ["Plugins","plugin"],
   agents: ["Agents","agents"], storage: ["Storage & Backups","storage"], settings: ["Settings","settings"]
 };
 const pages = {Overview: overview, agents: showAgents, health: showHealth, plugins: managePlugins, usage: showUsage,
-  settings: showSettings, storage: () => storageAction("storage")};
+  discovery: showDiscovery, settings: showSettings, storage: () => storageAction("storage")};
 if (!Object.hasOwn(destinations, view)) view = "Overview";
 
 function locationState() {

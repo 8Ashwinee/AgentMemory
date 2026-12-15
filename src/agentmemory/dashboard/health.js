@@ -1,4 +1,5 @@
 const healthLabels = {
+  discovery: "Git Intelligence",
   integrity: "Database integrity", database: "Database access", records: "Active decisions",
   conflicts: "Conflicting decisions", evidence: "Git evidence", similarity: "Similar pairs",
   archive: "Archive suggestions", backups: "Project backups", plugins: "Plugins", coverage: "Scan coverage",
@@ -17,6 +18,7 @@ function healthCheck(check, decisions) {
   const state = element("span", text + healthStates[check.severity], "status " + check.severity);
   heading.append(title, state);
   row.append(heading, element("p", check.message, "meta"));
+  if (check.code === "discovery") row.append(jump("discovery","Review scan"));
   if (check.code === "backups") {
     if (check.latest) row.append(element("p", "Last copy — " + new Date(check.latest * 1000).toLocaleString()));
     const button = element("button", "Storage & backups");

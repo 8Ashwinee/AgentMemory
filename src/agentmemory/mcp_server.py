@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from ._mcp.context_budget import BudgetMeasurement, measurement
 from ._mcp.decisions import register_decision_tools
 from ._mcp.errors import register_error_tools
+from ._mcp.git import register_git_tools
 from ._mcp.schemas import (
     CheckpointContent as CheckpointContent,
     CheckpointLine as CheckpointLine,
@@ -95,6 +96,7 @@ def build_server(worktree: Path, database: Path | None = None, *, diagnostic: bo
         if current != project:
             raise ToolError("The configured Git project changed. Restart the memory server.")
 
+    register_git_tools(server, server.backup_scope, check_binding)
     register_decision_tools(
         server, worktree, project, database_path, create_parent=database is None, check_binding=check_binding,
     )

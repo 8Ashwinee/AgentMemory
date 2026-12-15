@@ -22,6 +22,25 @@ AgentMemory can attach a Git commit and file fingerprints to that decision. When
 
 The CLI, dashboard and MCP server share a local SQLite database. You choose what to save. There is no background chat scraping, hosted memory service or required embedding API.
 
+## Discover an existing project
+
+**Source preview only.** Git Intelligence is available on `main` and is absent from PyPI 0.1.0rc1.
+
+Imagine opening an unfamiliar repository with no saved decisions. Redis appears in an old commit. A later commit removes it. Does the team prohibit Redis? The timeline can show both changes and check the current manifest. If nobody documented the reason, the answer stays **Reason unknown**.
+
+From the target Git worktree, use the source checkout in a separate directory. Replace `/path/to/AgentMemory` with its absolute path.
+
+```sh
+uv run --project /path/to/AgentMemory agentmemory git scan --dry-run
+uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
+uv run --project /path/to/AgentMemory agentmemory git findings --kind dependency
+uv run --project /path/to/AgentMemory agentmemory dashboard
+```
+
+Open **Git Intelligence → Timeline**. Review the evidence before saving a decision. The default scan reads committed files at HEAD and stores derived observations locally. Use `agentmemory git clear` with the same installation and database to remove scans across linked worktrees. [Scope, privacy, review and benchmarks](docs/git-history-intelligence.md)
+
+![Git Intelligence timeline showing a Redis addition and a subsequent revert with an unknown reason](docs/assets/git-intelligence.png)
+
 ## Install
 
 **Python 3.12+ · Git · Windows, Linux and macOS**
@@ -48,7 +67,7 @@ agentmemory doctor --mcp
 
 With pip, install `agentmemory-local==0.1.0rc1` in a dedicated virtual environment and keep that environment available. The command name is `agentmemory`.
 
-Restart your agent session and approve the local server if prompted. The diagnostic should report **seven MCP tools**. [Setup guide](docs/agent-setup.md) · [Troubleshooting](docs/diagnostics.md) · [Uninstall](docs/uninstall.md)
+Restart your agent session and approve the local server if prompted. The diagnostic reports seven MCP tools on RC1 and ten on the development checkout. [Setup guide](docs/agent-setup.md) · [Troubleshooting](docs/diagnostics.md) · [Uninstall](docs/uninstall.md)
 
 | Client | Setup option | Verified scope |
 | --- | --- | --- |

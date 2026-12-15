@@ -7,6 +7,7 @@ from ._cli.decisions import add, get, history, update
 from ._cli.doctor import doctor
 from ._cli.export import export
 from ._cli.health import health
+from ._cli.git import git
 from ._cli.lifecycle import archive, purge, unarchive
 from ._cli.plugins import plugin
 from ._cli.recall import error_add, error_delete, error_search, error_update, similar
@@ -15,6 +16,7 @@ from ._cli.setup import setup
 
 app = typer.Typer()
 app.add_typer(plugin, name="plugin")
+app.add_typer(git, name="git")
 
 
 @app.callback()

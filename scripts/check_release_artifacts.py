@@ -48,7 +48,7 @@ async def verify():
     )
     async with Client(parameters, read_timeout_seconds=20) as client:
         tools = {item.name for item in (await client.list_tools()).tools}
-        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search"}, tools
+        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search", "git_overview", "git_findings", "git_explain"}, tools
 
         async def call(tool, **request):
             result = await client.call_tool(tool, {"request": request})
@@ -144,7 +144,7 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         run([cli, "--help"], project, env)
         run([server, "--help"], project, env)
         doctor = run([cli, "doctor", "--mcp"], project, env)
-        assert "[PASS] MCP stdio" in doctor and "7 required tools" in doctor and not database.exists(), doctor
+        assert "[PASS] MCP stdio" in doctor and "10 required tools" in doctor and not database.exists(), doctor
         saved = run([cli, "add", "--title", "Preview SQLite", "--body", "Keep package test memory local."], project, env)
         assert saved == "Saved decision 1", saved
         retrieved = run([cli, "get", "--id", "1"], project, env)

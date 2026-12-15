@@ -1,0 +1,198 @@
+"""Freeze the checkout, revalidate reachability, reuse structural facts, switch atomically."""
+
+from pathlib import PurePosixPath
+from time import time
+
+from ..evidence import current_checkout
+from ..project import ProjectResolutionError, run_git
+from . import cache
+from .history import MANIFESTS, read_batch, timeline, window
+from .reader import Reader, ScanError, allowed, safe
+from .source import analyze, code_map, parser
+
+
+def context(memory):
+    if isinstance(memory.scope, str):
+        raise ScanError("Named project. Open a Git worktree without --project.")
+    memory.check_binding()
+    try:
+        checkout = current_checkout(memory.directory)
+    except ProjectResolutionError as error:
+        if run_git(memory.directory, "symbolic-ref", "-q", "HEAD").returncode == 0 and (
+            run_git(memory.directory, "rev-parse", "--verify", "HEAD").returncode != 0
+        ):
+            return None, "", ""
+        raise ScanError("Cannot access the HEAD commit. Check for missing objects.") from error
+    directory = memory.directory.absolute()
+    # Win32 short names in TEMP may resolve to a longer spelling of the same directory.
+    if not directory.resolve().is_relative_to(checkout.root) or any(
+        p.is_symlink() or p.is_junction() for p in (directory, *directory.parents)
+    ):
+        raise ScanError("Open the worktree directly without path redirection.")
+    branch = run_git(checkout.root, "symbolic-ref", "--short", "-q", "HEAD")
+    name = (
+        safe(branch.stdout.decode(errors="replace").strip()) if not branch.returncode else "Detached HEAD"
+    )
+    return checkout, cache.digest(str(checkout.root)), name or "Branch withheld"
+
+
+def options(limit=200, prefix="", quick=False, auto=False, exclude=""):
+    if (
+        type(limit) is not int
+        or not 1 <= limit <= 10000
+        or type(quick) is not bool
+        or type(auto) is not bool
+    ):
+        raise ScanError("Choose a history window between 1 and 10000.")
+    if any(not isinstance(p, str) or (p and not allowed(p)) for p in (prefix, exclude)):
+        raise ScanError("Use a safe relative directory.")
+    return dict(
+        limit=min(limit, 50) if quick else limit, prefix=prefix, quick=quick, auto=auto, exclude=exclude
+    )
+
+
+def records_for(reader, db, project, listing, prefix, exclude, shallow, token):
+    records = {}
+    missing = {}
+    keys = {}
+    changes = 0
+    for oid, parents, date in listing:
+        key = cache.digest(cache.VERSION, prefix, exclude, oid, parents, shallow)
+        keys[oid] = key
+        value = cache.get(db, project, key)
+        records[oid] = dict(parents=parents, date=date)
+        if value is None:
+            missing[oid] = key
+        else:
+            records[oid].update(value)
+            changes += len(value["changes"])
+            if changes > 25000:
+                raise ScanError("Change limit reached. Narrow the directory or commit window.")
+            reader.gaps.update(value.get("gaps", []))
+    reader.metrics["new_commits"] = len(missing)
+    for offset in range(0, len(missing), 100):
+        batch = list(missing)[offset : offset + 100]
+        values = []
+        for oid, value in read_batch(reader, batch, prefix, exclude):
+            changes += len(value["changes"])
+            if changes > 25000:
+                raise ScanError("Change limit reached. Narrow the directory or commit window.")
+            value["gaps"] = sorted(reader.gaps)
+            values.append((keys[oid], value))
+            records[oid].update(value)
+        cache.save(db, project, values, token)
+    return records
+
+
+def source_facts(reader, db, project, tree, records, token):
+    jobs = list(tree.items())
+    for entry in records.values():
+        for change in entry["changes"]:
+            if PurePosixPath(change["path"]).name in MANIFESTS:
+                jobs.extend((change["path"], change[k]) for k in ("old", "new") if change[k].strip("0"))
+    pending, facts = {}, {}
+    for path, blob in dict.fromkeys(jobs):
+        analyzer = parser(path)
+        key = cache.digest(cache.VERSION, blob, analyzer.__name__ if analyzer else "inventory")
+        fact = cache.get(db, project, key)
+        if fact is None:
+            pending.setdefault(blob, {})[path] = key
+        else:
+            facts[path, blob] = fact
+    values = []
+    for blob, data in reader.blobs(pending):
+        parsed = {}
+        for path, key in pending[blob].items():
+            reader.check()
+            if key not in parsed:
+                parsed[key] = analyze(path, data)
+                values.append((key, parsed[key]))
+            fact = parsed[key]
+            facts[path, blob] = fact
+        if len(values) >= 100:
+            cache.save(db, project, values, token)
+            values.clear()
+    cache.save(db, project, values, token)
+    for path, blob in jobs:
+        fact = facts.setdefault((path, blob), {"limitation": "Blob unavailable"})
+        if "limitation" in fact:
+            reader.gaps.add(fact["limitation"])
+    skipped = sum("limitation" in facts[p, b] for p, b in tree.items())
+    reader.metrics["inspected"] = len(tree) - skipped
+    reader.metrics["skipped"] += skipped
+    return facts
+
+
+def scan(memory, *, cancel=None, **kwargs):
+    config = options(**kwargs)
+    checkout, slot, branch = context(memory)
+    if not checkout:
+        raise ScanError("No commits yet. Create a commit before scanning.")
+    head = checkout.commit
+    reader = Reader(checkout.root, cancel)
+    reader.check()
+    with cache.lease(memory) as (db, project, token):
+        listing = window(reader, head, config["limit"])
+        shallow = reader.git("rev-parse", "--is-shallow-repository").strip() == b"true"
+        signature = cache.digest(cache.VERSION, config, listing, shallow)
+        last = cache.previous(db, project, slot)
+
+        def validate():
+            reader.check()
+            if context(memory)[:2] != (checkout, slot):
+                raise ScanError("HEAD changed. Refresh the scan.")
+
+        if signature == last.get("signature"):
+            validate()
+            return dict(last, cached=True, metrics=reader.metrics, branch=branch)
+        prefix, exclude = config["prefix"], config["exclude"]
+        records = records_for(reader, db, project, listing, prefix, exclude, shallow, token)
+        tree = reader.tree(head, prefix, config["quick"])
+        if exclude:
+            tree = {p: b for p, b in tree.items() if not p.startswith(exclude + "/")}
+        facts = source_facts(reader, db, project, tree, records, token)
+        manifests = {k: set(v["dependencies"]) for k, v in facts.items() if "dependencies" in v}
+        rows = {}
+
+        def emit(kind, path, title, commit=None, basis="observed", **data):
+            reader.check()
+            if len(rows) >= 25000:
+                reader.gaps.add("Finding limit")
+                return
+            if commit and path in tree and kind in ("dependency", "revert", "fix"):
+                data["head_sha256"] = facts[path, tree[path]].get("sha256")
+            stable = {k: v for k, v in data.items() if k not in ("head_sha256", "in_head_manifest")}
+            key = cache.digest(cache.VERSION, project, kind, path, title, commit, stable)[:24]
+            rows[key] = dict(
+                id=key,
+                kind=kind,
+                path=path,
+                title=title,
+                commit=commit or head,
+                freshness="historical" if commit else "current",
+                basis=basis,
+                rule=f"{kind}/v{cache.VERSION}",
+                **data,
+            )
+
+        code_map(tree, facts, emit, manifests)
+        excluded = timeline(records, manifests, tree, emit, reader.gaps, shallow)
+        if shallow:
+            reader.gaps.add("Shallow history")
+        summary = dict(
+            head=head,
+            branch=branch,
+            commits=len(listing),
+            signature=signature,
+            config=config,
+            gaps=sorted(reader.gaps),
+            excluded_bulk=excluded,
+            scanned=int(time()),
+            count=len(rows),
+            cached=False,
+            metrics=reader.metrics,
+            state="partial" if reader.gaps else "current",
+        )
+        validate()
+        cache.publish(db, project, token, slot, summary, rows, validate)
+        return summary

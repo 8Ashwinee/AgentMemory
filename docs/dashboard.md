@@ -4,6 +4,8 @@ These instructions cover the source checkout. The screenshots show an isolated e
 
 ## Open the local dashboard
 
+For a new Git project, choose **Quick start → Discover this project**. Review the scope or choose **Not now**. The **Git Intelligence** page is always available. **Customize** controls the commit window, included and excluded directories, quick mode and automatic refresh. [How scans and reviews work](git-history-intelligence.md)
+
 Use **Overview** to see recent decisions, sessions, health checks and estimated token savings for the last 7, 14 or 30 UTC days. The chart uses local MCP counters. Hover over a day or focus the chart and use the arrow keys for exact daily estimates. Select **Copy prompt** to copy a resume instruction with the checkpoint ID. No decision body or dashboard URL goes into the prompt. Select the review link to filter decisions with outdated evidence. Named projects do not collect Git usage. The screenshots below use an isolated example project.
 
 Press **Ctrl+K** or **Cmd+K** to search records or jump to a page. Use the arrow keys and Enter to select a result. Press Escape to close a dialog. Unsaved edits require confirmation. The selected page survives a refresh. Theme and sidebar preferences stay in this browser for the current address. Use a fixed local port with `--port` to reuse them across launches.

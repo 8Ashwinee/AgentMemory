@@ -2,6 +2,8 @@
 
 ## Current preview milestone
 
+Git discovery is available from source. Next, validate larger mixed-language histories, measure omitted citations under tight budgets and improve recognition of renamed modules. Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
+
 The local candidate includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. The remaining release gates are tracked in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
 
 Planning baseline 2026-12-11. Delivery and performance targets are proposals. The core has a zero mandatory infrastructure budget.

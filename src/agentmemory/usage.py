@@ -12,6 +12,7 @@ from .project import GitProject, default_database_path
 
 RETENTION_DAYS = 90
 TOOLS = {
+    "git_overview", "git_findings", "git_explain",
     "memory_store", "memory_get", "memory_search", "session_checkpoint",
     "session_resume", "error_store", "error_search",
 }

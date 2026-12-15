@@ -9,6 +9,8 @@ from agentmemory.secret_filter import SecretDetectedError, reject_secrets
 
 
 @pytest.mark.parametrize("synthetic_secret", [
+    "https://example.invalid/file?token=synthetic",
+    "https://user:example@example.invalid/project",
     "ghp_" + "TestCredential" * 3,
     "sk-proj-" + "testtoken" * 4,
     "-----BEGIN OPENSSH PRIVATE KEY-----\n" + "QUFB" * 8,

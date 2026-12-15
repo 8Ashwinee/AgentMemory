@@ -7,6 +7,8 @@ class SecretDetectedError(ValueError):
 
 
 _SECRET_PATTERNS = (
+    re.compile(r"(?i)https?://[^/\s]+@"),
+    re.compile(r"(?i)https?://[^\s]+[?&](?:token|access_token|api_key|signature)=[^&\s]+"),
     re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----(?:\r?\n|\\r\\n|\\n)[ \t]*[A-Za-z0-9+/=]{12,}"),
     re.compile(r"(?<![\w-])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})"),
     re.compile(r"(?<![\w-])sk-[A-Za-z0-9_-]{32,}"),

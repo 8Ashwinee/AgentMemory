@@ -30,7 +30,9 @@ function quickStart() {
   ]) list.append(element("li",step));
   const go = jump("agents","View agents","primary");
   go.onclick = () => { remember("started","yes"); navigate("agents"); };
-  panel.append(row,list,go);
+  const actions = element("div","","actions");
+  actions.append(go,jump("discovery","Discover this project"));
+  panel.append(row,list,actions);
   return panel;
 }
 
