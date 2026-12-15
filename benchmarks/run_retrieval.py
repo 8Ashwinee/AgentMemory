@@ -81,7 +81,7 @@ async def measure(
 ) -> dict:
     parameters = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database)],
+        args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database)],
         cwd=worktree,
         env={"AGENTMEMORY_MODEL_DIR": str(model_directory())},
     )

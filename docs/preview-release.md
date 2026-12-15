@@ -5,7 +5,9 @@
 - [ ] Store a synthetic decision and checkpoint. In a fresh session, read the decision and resume the checkpoint. Confirm a separate clone cannot retrieve them. Use this fixture for the preview demo.
 - [x] Build the wheel and source archive from the candidate commit. Install each in a fresh Python 3.12 environment outside the source tree and verify both CLI entry points, database operations and the local MCP handshake. [Three-platform LF package results](#lf-release-candidate-build)
 - [ ] Check the [installation guide](agent-setup.md), [local diagnostics](diagnostics.md), [contribution guide](../CONTRIBUTING.md) and [removal guide](uninstall.md). Describe hosted CI coverage separately from live coding-agent validation. Claude Code support stays pending until an authenticated handoff passes.
-- [ ] Review runtime dependencies and confirm the distribution archives contain no databases, local client settings or model files.
+- [x] Review runtime dependencies and inspect both distribution formats for private data and unexpected files. [Candidate review](#manual-security-and-package-review)
+- [x] Isolate MCP imports in setup and diagnostics and test migration of existing registrations. [Windows verification](#isolated-startup-verification)
+- [ ] **Release blocker** — build a new candidate containing the isolation fix and repeat CI, artifact inspection, clean installs and live handoff checks on that revision.
 - [ ] Publish the GitHub source preview after maintainer approval. Use the tested revision and list the environments validated by the live Codex handoff.
 
 PyPI distribution is a later step. Confirm the exact distribution name, rehearse the upload on TestPyPI and configure Trusted Publishing before an approved production upload. [TestPyPI guide](https://packaging.python.org/en/latest/guides/using-testpypi/) · [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
@@ -65,6 +67,38 @@ The source archive rebuilt on Windows with `git -c core.autocrlf=false -c core.e
 The [macOS ARM64 workflow](https://github.com/emirhannavdar/AgentMemory/actions/runs/49298020025/job/151693259818) built `8995ebe` and produced both LF digests above. Each artifact passed a clean Python 3.12.15 installation, both CLI entry points, decision add/get, `doctor --mcp`, and MCP get/search and checkpoint/resume. The installed MCP executable negotiated protocol `2026-07-28`. The [first job](https://github.com/emirhannavdar/AgentMemory/actions/runs/49298020025/job/151682526472) never acquired a hosted runner. Attempt two passed, confirming the same LF package pair on Windows, Linux/WSL2, and macOS ARM64.
 
 On 2026-12-14, `uv lock --check` passed on the candidate. `uv audit --locked --no-dev` reported no known vulnerabilities or adverse project statuses in the 50 packages it audited.
+
+## Manual security and package review
+
+On 2026-12-15, reviewed `8995ebe` (0.1.0) on Windows with Python 3.12.15. **Hold the preview** until the MCP launch issue below is resolved. These results apply to the four SHA-256 digests recorded above.
+
+### MCP startup finding
+
+Both diagnostic paths launch Python with the target worktree as the current directory. Setup also registers `python -m agentmemory.mcp_server` with the client. In an empty temporary directory, `python -m site` placed that directory first in the import search path, ahead of the installed package. Project code could therefore run with the user's permissions during diagnostics or when a client starts the server from that project. The server's project checks happen after imports.
+
+In the same environment, `python -I -m site` excluded the target directory and `python -I -m agentmemory.mcp_server --help` succeeded. Verify isolated startup through both diagnostic implementations and the registered client, including upgrades from existing registrations. Repeat the package and handoff checks on the fixed revision.
+
+### Isolated startup verification
+
+The local fix uses the installation interpreter with `-I -m agentmemory.mcp_server`. Both the Windows pipe probe and SDK probe listed all five tools on Windows. Tests placed a conflicting module in the target project and checked the actual startup commands registered for Codex and Claude Code. Migration tests covered default and explicit databases, mismatched bindings and repeated setup. The Windows suite passed 78 tests with the optional local model test skipped. The earlier package hashes describe the pre-fix build.
+
+### Dependency and runtime checks
+
+- `uv lock --check` passed. `uv audit --system-certs --locked --no-dev` reported no known vulnerabilities or adverse statuses across 50 packages. All 53 external lock entries used PyPI and the listed distribution files carried SHA-256 hashes. Wheel installations can resolve different versions from the audited lock.
+- The locked core uses MCP 2.3.0 for stdio, Pydantic 2.14.4 for validation and Typer 0.29.3 for the CLI. NumPy, ONNX Runtime and Tokenizers belong to the optional semantic extra. Explicit model setup downloads revision-specific files and checks their digests before use.
+- Reviewed project binding across all five tools, secret checks before decision and checkpoint writes, bounded file evidence, client configuration writes and backup publication. Treat recalled content as untrusted. Secret detection is heuristic. SQLite files and snapshots rely on local access controls and contain plaintext.
+- A fresh Git archive of the candidate passed 74 tests with `uv run --locked --offline pytest -q -rs`. The optional local model test was skipped because the fixture lacked model files.
+
+### Archive inspection
+
+Recomputed all four SHA-256 digests for the Windows and LF builds. Compared every shipped source file against the candidate Git blobs after normalizing CRLF to LF. Checked exact member names, duplicate paths, links, package metadata and UTF-8 contents.
+
+| Format | Files per build | Contents and integrity |
+| --- | ---: | --- |
+| Wheel | 39 | 34 Python files, MIT license and four generated metadata files. Verified every payload size and SHA-256 in `RECORD` and both console entry points. |
+| Source archive | 108 | 107 tracked files including `.gitignore`, tests, docs, scripts, benchmarks and `uv.lock`, plus `PKG-INFO`. Only the tracked CI workflow was omitted. |
+
+Both formats matched the declared dependencies. No databases, backups, local client settings, models, caches, absolute user paths or unexpected files were found. The credential scan flagged only synthetic examples in `tests/test_secret_filter.py` in each source archive. Manual inspection confirmed their test purpose.
 
 ## Verify handoff without model usage
 

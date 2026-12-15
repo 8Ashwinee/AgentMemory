@@ -68,7 +68,7 @@ def check_clean_install() -> None:
         )
         require(
             registered["args"] == [
-                "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database),
+                "-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database),
             ],
             "The MCP launch command is not bound to the temporary worktree and database.",
         )

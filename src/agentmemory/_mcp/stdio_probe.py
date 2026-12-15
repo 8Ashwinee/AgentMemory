@@ -9,6 +9,8 @@ from threading import Thread
 
 from mcp.types import InitializeResult, ListToolsResult
 
+from .launch import server_args
+
 
 _VERSION = "2025-11-25"
 
@@ -16,7 +18,7 @@ _VERSION = "2025-11-25"
 def probe_legacy_stdio(worktree: Path, database: Path) -> tuple[str, set[str]]:
     # subprocess.PIPE avoids asyncio's Windows named-pipe creation and preserves stdio framing.
     with subprocess.Popen(
-        [sys.executable, "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database)],
+        [sys.executable, *server_args(worktree, database)],
         cwd=worktree, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     ) as process:
         assert process.stdin is not None and process.stdout is not None

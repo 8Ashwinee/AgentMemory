@@ -49,7 +49,7 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
         return Client(
             StdioServerParameters(
                 command=sys.executable,
-                args=["-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(db)],
+                args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(db)],
                 cwd=tmp_path,
                 env=server_env,
             ),

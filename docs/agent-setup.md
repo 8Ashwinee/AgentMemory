@@ -17,6 +17,8 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
    uv run --locked --no-dev --python 3.12 --project "<installation checkout>" agentmemory setup --client <client> --worktree "<target worktree>"
    ```
 
+   To upgrade an earlier setup, rerun the same command with the original interpreter, worktree and database options. Setup adds Python isolated mode (`-I`) to matching generated module commands. It reports a conflict for different bindings or ambiguous edits. Review custom launchers separately. Reload the client session after upgrading.
+
    The command uses the pinned project dependencies, runs the same checks as `doctor --mcp`, registers the local stdio command and checks that the configuration was saved. When the user explicitly requests local semantic or hybrid search, add `--extra semantic` before `agentmemory` and `--semantic` after `setup` to download and verify the optional model.
 
 5. Report the target worktree, the configured client and the diagnostic result. Ask the user to reload the project session and approve the server if prompted. When the tools are visible in the reloaded session, use `memory_search` to verify access without creating a test decision.
