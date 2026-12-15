@@ -142,11 +142,21 @@ def test_stdio_startup_recovers_overdue_schedule(tmp_path, monkeypatch):
         )
         async with Client(params, read_timeout_seconds=15) as client:
             await client.list_tools()
-            for _ in range(100):
-                if schedule.status(memory)["last"]:
+            # Allow for slow filesystem operations on hosted runners. A failed
+            # snapshot waits five minutes before retrying, so fail immediately.
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + 30
+            while True:
+                policy = schedule.status(memory)
+                if policy["state"] == "saved" and policy["last"]:
                     return
-                await asyncio.sleep(0.1)
-            pytest.fail("MCP did not run the due backup")
+                if policy["state"] != "ready" or loop.time() >= deadline:
+                    pytest.fail(f"MCP did not save the due backup: {policy}")
+                await asyncio.sleep(0.25)
 
     asyncio.run(exercise())
-    assert len(storage_info(memory)["backups"]) == 1
+    snapshots = storage_info(memory)["backups"]
+    assert len(snapshots) == 1
+    restored = Path(restore_snapshot(memory, snapshots[0]["id"])["path"])
+    with closing(sqlite3.connect(restored)) as db:
+        assert db.execute("SELECT title, body FROM decisions").fetchall() == [("Original", "Local")]
