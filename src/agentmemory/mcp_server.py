@@ -1,4 +1,5 @@
 import argparse
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -10,7 +11,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, InputRequiredResult
 from pydantic import ValidationError
 
+from ._mcp.context_budget import BudgetMeasurement, measurement
 from ._mcp.decisions import register_decision_tools
+from ._mcp.errors import register_error_tools
 from ._mcp.schemas import (
     CheckpointContent as CheckpointContent,
     CheckpointLine as CheckpointLine,
@@ -30,19 +33,30 @@ from ._mcp.schemas import (
 )
 from ._mcp.sessions import register_session_tools
 from .project import ProjectResolutionError, default_database_path, resolve_git_project
+from .usage import record_call, scope_key
 
 
 class _MemoryServer(MCPServer):
+    usage_scope: str
+
     async def call_tool(
         self, name: str, arguments: dict[str, Any], context: Context | None = None
     ) -> CallToolResult | InputRequiredResult:
+        sample = BudgetMeasurement()
+        token = measurement.set(sample)
         try:
-            return await super().call_tool(name, arguments, context)
+            result = await super().call_tool(name, arguments, context)
         except ToolError as error:
             if isinstance(error.__cause__, ValidationError):
                 # SDK validation errors may include the input before a tool can filter it.
                 raise ToolError("Invalid tool arguments. Check the tool's input schema.") from None
             raise
+        finally:
+            measurement.reset(token)
+        if isinstance(result, CallToolResult) and not result.is_error:
+            sent = sum(len(block.text.encode("utf-8")) for block in result.content if block.type == "text")
+            await asyncio.to_thread(record_call, self.usage_scope, name, sent, sample.before_bytes)
+        return result
 
 
 def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
@@ -57,6 +71,8 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
         ),
     )
 
+    server.usage_scope = scope_key(database_path, project)
+
     def check_binding() -> None:
         try:
             current = resolve_git_project(worktree)
@@ -67,6 +83,9 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
 
     register_decision_tools(
         server, worktree, project, database_path, create_parent=database is None, check_binding=check_binding,
+    )
+    register_error_tools(
+        server, project, database_path, create_parent=database is None, check_binding=check_binding,
     )
     register_session_tools(
         server, worktree, project, database_path, create_parent=database is None, check_binding=check_binding,

@@ -4,7 +4,7 @@ from itertools import groupby
 
 import typer
 
-from ..conflicts import active_positions, conflict_reason, normalize_key
+from ..conflicts import active_positions, normalize_key
 from ..project import default_database_path
 from ..embedding_model import SemanticSearchError, download_model
 from ..semantic import semantic_search
@@ -17,6 +17,7 @@ from .context import (
     _project_scope,
     _read_checkout,
     _review,
+    decision_review,
 )
 
 
@@ -138,11 +139,7 @@ def search(
 
     checkout = _read_checkout() if any(evidence is not None or peers for _, evidence, peers in decisions) else None
     for decision, evidence, peers in decisions:
-        reasons = _review(checkout, evidence) if evidence is not None else []
-        if not reasons:
-            conflict = conflict_reason(peers, lambda item: _review(checkout, item))
-            if conflict:
-                reasons.append(conflict)
+        reasons = decision_review(checkout, evidence, peers)
         if reasons:
             typer.echo(f"{decision['id']}: Needs review. {' '.join(reasons)}")
             continue

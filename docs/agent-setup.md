@@ -1,6 +1,6 @@
 # Install AgentMemory through your coding agent
 
-Open the Git project where you want to use AgentMemory in local Codex or Claude Code. Ask the agent to install it from the repository. The agent can clone the source, install the locked environment, configure the target worktree and run the local diagnostics. Reload the project session and approve the local server if the client asks.
+Open the Git project where you want to use AgentMemory in local Codex, Claude Code or Cursor. Ask the agent to install it from the repository. The agent can clone the source, install the locked environment, configure the target worktree and run the local diagnostics. Reload the project session and approve the local server if the client asks.
 
 ```text
 Install AgentMemory in the current Git project from https://github.com/emirhannavdar/AgentMemory
@@ -11,7 +11,7 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 1. Record the user's current Git worktree as the target before changing directories. The AgentMemory repository is the installation source. Ask for the target only when the current workspace has none or the intended project is unclear.
 2. Clone the supplied AgentMemory repository into a persistent directory under the user's home outside the target project. Reuse an existing AgentMemory checkout with the setup command when available. Preserve local edits and use the existing checkout's version if the user asks to keep it.
 3. Use the local `uv` executable. If it is missing, install it for the current user using the platform instructions, then use its full executable path if the shell has not picked up the new PATH. Git and local command execution are prerequisites. [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
-4. Run the command below with the absolute paths to the installation checkout and the target worktree. Set the client value to `codex` or `claude` according to the user's local session.
+4. Run the command below with the absolute paths to the installation checkout and the target worktree. Set the client value to `codex`, `claude` or `cursor` according to the user's local session.
 
    ```text
    uv run --locked --no-dev --python 3.12 --project "<installation checkout>" agentmemory setup --client <client> --worktree "<target worktree>"
@@ -29,6 +29,6 @@ Codex's default workspace policy protects `.codex` and Git's metadata. If `setup
 
 ## What setup changes
 
-Codex uses the worktree's `.codex/config.toml`. Claude Code uses its `.mcp.json`. Setup adds only the AgentMemory entry, preserves other settings, and excludes the local file through Git's local ignore rules. Identical registrations can be checked again with the same command. If the file is tracked or an incompatible AgentMemory registration already exists, setup preserves it and reports the conflict. Client trust settings stay under the user's control. [Codex project MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#configure-with-configtoml) · [Claude Code project scope](https://code.claude.com/docs/en/mcp#project-scope)
+Codex uses the worktree's `.codex/config.toml`. Claude Code uses its `.mcp.json`. Cursor uses `.cursor/mcp.json` with an `mcpServers.agentmemory` entry. Setup adds only the AgentMemory entry, preserves other settings, and excludes the local file through Git's local ignore rules. Identical registrations can be checked again with the same command. If the file is tracked or an incompatible AgentMemory registration already exists, setup preserves it and reports the conflict. Client trust settings stay under the user's control. [Codex project MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#configure-with-configtoml) · [Claude Code project scope](https://code.claude.com/docs/en/mcp#project-scope)
 
-Run setup for both clients in the same target worktree to use its shared local memory. First-time installation needs network access to fetch the source, Python and dependencies when they are absent. The running MCP server and SQLite database stay local. The first successful memory write creates the database if necessary. [Installation diagnostics](diagnostics.md) · [MCP tools and manual setup](MCP.md)
+Run setup for each client in the same target worktree to use its shared local memory. First-time installation needs network access to fetch the source, Python and dependencies when they are absent. The running MCP server and SQLite database stay local. The first successful memory write creates the database if necessary. [Installation diagnostics](diagnostics.md) · [MCP tools and manual setup](MCP.md)

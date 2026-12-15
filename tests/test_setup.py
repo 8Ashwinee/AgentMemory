@@ -31,7 +31,7 @@ def read_servers(path: Path, client: str) -> dict:
     return json.loads(text)["mcpServers"]
 
 
-@pytest.mark.parametrize("client", ["codex", "claude"])
+@pytest.mark.parametrize("client", ["codex", "claude", "cursor"])
 def test_setup_registers_only_the_target_worktree_and_can_be_repeated(tmp_path, client):
     root = init_worktree(tmp_path / "target with spaces")
     (root / "agentmemory.py").write_text("raise ImportError('project module')", encoding="utf-8")
@@ -82,7 +82,7 @@ def test_setup_registers_only_the_target_worktree_and_can_be_repeated(tmp_path, 
     assert config.read_bytes() == before
 
 
-@pytest.mark.parametrize("client", ["codex", "claude"])
+@pytest.mark.parametrize("client", ["codex", "claude", "cursor"])
 @pytest.mark.parametrize("explicit_db", [True, False])
 def test_setup_upgrades_only_matching_legacy_args(tmp_path, monkeypatch, client, explicit_db):
     root = init_worktree(tmp_path / "project")
@@ -122,7 +122,7 @@ def test_setup_upgrades_only_matching_legacy_args(tmp_path, monkeypatch, client,
     assert config.read_bytes() == updated
 
 
-@pytest.mark.parametrize("client", ["codex", "claude"])
+@pytest.mark.parametrize("client", ["codex", "claude", "cursor"])
 def test_setup_does_not_overwrite_an_existing_registration(tmp_path, monkeypatch, client):
     root = init_worktree(tmp_path / "target")
     config = root / CONFIG_PATHS[client]

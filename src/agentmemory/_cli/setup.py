@@ -16,6 +16,7 @@ from .doctor import report_checks
 class Client(str, Enum):
     codex = "codex"
     claude = "claude"
+    cursor = "cursor"
 
 
 def setup(

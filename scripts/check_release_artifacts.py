@@ -31,7 +31,7 @@ async def verify():
     )
     async with Client(parameters, read_timeout_seconds=20) as client:
         tools = {item.name for item in (await client.list_tools()).tools}
-        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"}, tools
+        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search"}, tools
 
         async def call(tool, **request):
             result = await client.call_tool(tool, {"request": request})
@@ -43,6 +43,9 @@ async def verify():
         assert decision["body"] == "Keep package test memory local.", decision
         matches = await call("memory_search", query="SQLite")
         assert [item["decision_id"] for item in matches["decisions"]] == [1], matches
+        await call("error_store", error="Database busy", solution="Close the second writer")
+        errors = await call("error_search", query="busy")
+        assert errors["errors"][0]["solution"] == "Close the second writer", errors
         receipt = await call("session_checkpoint", request_key="preview-artifact", objective="Verify installed package",
                              remaining=["Review release evidence"], decision_ids=[1])
         resumed = await call("session_resume", checkpoint_id=receipt["checkpoint_id"])
@@ -115,7 +118,7 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         run([cli, "--help"], project, env)
         run([server, "--help"], project, env)
         doctor = run([cli, "doctor", "--mcp"], project, env)
-        assert "[PASS] MCP stdio" in doctor and "5 required tools" in doctor and not database.exists(), doctor
+        assert "[PASS] MCP stdio" in doctor and "7 required tools" in doctor and not database.exists(), doctor
         saved = run([cli, "add", "--title", "Preview SQLite", "--body", "Keep package test memory local."], project, env)
         assert saved == "Saved decision 1", saved
         retrieved = run([cli, "get", "--id", "1"], project, env)

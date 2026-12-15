@@ -1,5 +1,17 @@
 # Back up and restore the memory database
 
+## One project from the dashboard
+
+Open **Storage & backups** below the record list. The usage table counts current decisions (including archived records), revisions, checkpoints, error records and cached vectors. Sizes cover the decision titles and bodies, checkpoint payloads, error and solution text, and vector bytes. SQLite pages, indexes, metadata and sidecars add overhead. Each backup entry shows its actual file size.
+
+1. Choose **Create project backup**. AgentMemory reads a consistent project snapshot, copies the Git binding and associated records into a new database, rebuilds its search index and checks integrity before publishing the file.
+2. Select **Restore copy** next to a snapshot. The panel displays the path to a new standalone SQLite file. The running dashboard continues using its original database.
+3. In the same Git worktree, open the copy with `agentmemory dashboard --db "<restored path>"`. For a named scope, include the original `--project NAME`. Point other clients to the restored path only after reviewing it.
+
+The backup list is scoped to the original database path and project identity. Reopen the dashboard with those settings to restore even if the original file is missing. Files live under the user's AgentMemory data directory in `backups/<scope>/`. The panel shows the exact directory. Keep these plaintext snapshots private. They include historical content and persist after later edits or purges. Backups on the same disk are vulnerable to device loss.
+
+## All projects from the CLI
+
 Use `backup` to take a snapshot of the entire shared SQLite database.
 
 ```powershell

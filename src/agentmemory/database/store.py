@@ -111,6 +111,18 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
         WHERE revision_number = 0
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS decision_activity (
+            project_id TEXT NOT NULL,
+            decision_id INTEGER NOT NULL,
+            touched_at INTEGER NOT NULL,
+            PRIMARY KEY (project_id, decision_id),
+            FOREIGN KEY (project_id, decision_id) REFERENCES decisions(project_id, id)
+                ON DELETE CASCADE
+        )
+        """
+    )
     _initialize_decision_search(connection)
 
 
@@ -216,7 +228,7 @@ def find_git_project_id(
     return None if row is None else row[0]
 
 
-def register_git_project(connection: sqlite3.Connection, project: GitProject) -> str:
+def initialize_git_projects(connection: sqlite3.Connection) -> None:
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS git_projects (
@@ -228,6 +240,10 @@ def register_git_project(connection: sqlite3.Connection, project: GitProject) ->
         )
         """
     )
+
+
+def register_git_project(connection: sqlite3.Connection, project: GitProject) -> str:
+    initialize_git_projects(connection)
     connection.execute(
         """
         INSERT INTO git_projects (project_id, common_dir, device, inode)
