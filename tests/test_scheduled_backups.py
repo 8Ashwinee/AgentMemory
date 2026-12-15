@@ -5,7 +5,7 @@ import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -147,6 +147,33 @@ def test_worker_recovers_from_transient_policy_lock(memory, monkeypatch, caplog)
     assert len(attempts) == 2
     assert len(storage_info(memory)["backups"]) == 1
     assert "private database details" not in caplog.text
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="Git required")
+def test_backup_worker_follows_mcp_lifespan(tmp_path, monkeypatch):
+    from agentmemory import mcp_server
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    events = []
+
+    @contextmanager
+    def worker(scope):
+        events.append(("start", scope))
+        try:
+            yield
+        finally:
+            events.append(("stop", scope))
+
+    monkeypatch.setattr(mcp_server, "backup_worker", worker)
+    server = mcp_server.build_server(tmp_path, tmp_path / "test.db")
+
+    async def exercise():
+        assert events == []
+        async with server.settings.lifespan(server):
+            assert events == [("start", server.backup_scope)]
+        assert events == [("start", server.backup_scope), ("stop", server.backup_scope)]
+
+    asyncio.run(exercise())
 
 
 @pytest.fixture
