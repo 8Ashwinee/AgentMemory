@@ -1,8 +1,10 @@
 # Project status
 
-Updated **2026-12-14**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
+Updated **2026-12-15**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
 ## Completed
+
+- Added [archive suggestions](../README.md#review-old-decisions), a read-only cleanup preview and opt-in transactional archiving. Project snapshots preserve the last write time. No age is inferred for older records. Tested rollback, project isolation, checkpoint protection and the dashboard review flow.
 
 - Inspected the Desktop AgentMemory repository, root README, MIT LICENSE and baseline Git status. At start, main tracked origin/main. Existing untracked .idea/ content was outside the documentation scope.
 - Inspected 25 competitor/adjacent repositories including the 16 requested URLs, and researched issue signals, name collisions and current MCP and Agent Skills material.
@@ -75,12 +77,19 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Pending and gates
 
-- **Release artifacts:** The [Codex preview LF wheel and source archive](preview-release.md#lf-release-candidate-build) from `8995ebe` passed clean CLI and MCP installs on Windows, Ubuntu/WSL2, and macOS ARM64. Both [macOS artifact digests](https://github.com/emirhannavdar/AgentMemory/actions/runs/49298020025/job/151693259818) matched the local LF files.
+- **Release artifacts:** The [isolated MCP candidate](preview-release.md#isolated-mcp-release-candidate) from `3ea03f3` passed clean wheel and source installs on Windows 11, Ubuntu/WSL2 and macOS. The Linux and macOS builds reproduced both digests. Windows also verified that exact pair.
 - **Codex source preview:** The [authenticated Windows check](preview-release.md#authenticated-windows-preview-attempt) recovered a decision and checkpoint in a fresh session. A later [Windows approval-flow check](preview-release.md#windows-setup-with-command-approval) verified a sandboxed `doctor --mcp` and Codex registration after command-level approval. A bare link elicited a clarification.
 - **Host and platform validation:** Hosted core and clean setup checks passed on Windows, Linux and macOS. Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated Claude Code decision and checkpoint calls are deferred. [Hosted CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49265449781)
-- **Retrieval validation:** Improve rejection of unrelated queries in semantic and hybrid search using a separate tuning set. Measure whether reducing first-query vector-cache population time helps on representative projects. Extend handoff measurements to other workflows and host-reported tokens, and evaluate near-duplicate detection without merging records.
-- **Release preparation:** The [MCP isolation fix](preview-release.md#isolated-startup-verification) passed local Windows checks. Rebuild and validate the corrected candidate across platforms. Complete the authenticated demo and guide review before requesting approval for the GitHub preview. Confirm name eligibility before the later PyPI release.
-- **Ecosystem and product validation:** Cursor and other host integrations, user interviews, live competitor comparisons, dashboard and plugins remain pending.
+- **Retrieval validation:** Improve rejection of unrelated queries in semantic and hybrid search using a separate tuning set. Measure whether reducing first-query vector-cache population time helps on representative projects. Extend handoff measurements to other workflows and host-reported tokens, and measure precision of the 70% word-overlap threshold on real projects.
+- **Release preparation:** Confirm core CI, complete the authenticated demo on `3ea03f3` and review the guides before requesting approval for the GitHub preview. Confirm name eligibility before the later PyPI release.
+- **Local dashboard:** The [dashboard command](../README.md#open-the-local-dashboard) serves one project on loopback with a per-launch access token. Title and body edits use the storage revision guard and preserve previous versions. Search runs on the loaded snapshot. Refresh to recheck evidence and reload sessions.
+- **Project recall:** CLI, dashboard and MCP share explicit error/solution pairs. Recent checkpoint references adjust search rank, and the dashboard and CLI suggest similar decisions using word overlap. The dashboard checks candidate revisions before archiving conflicting alternatives in one transaction.
+- **Cursor:** Windows setup created the ignored workspace registration. An SDK client launched its configured command, listed seven tools and recovered a synthetic solution. Live editor handoff remains pending.
+- **Local exports:** The [export command](../README.md#export-project-decisions) writes project-scoped Markdown, JSONL or a versioned TOML template. It shares the CLI search review rules, checks for secrets and publishes complete files without overwriting existing destinations. Templates are data-only and require an explicit path.
+- **Error similarity and dashboard downloads:** CLI, MCP and dashboard support normalized error comparison with numeric code matching. The browser downloads Markdown and JSONL snapshots of eligible decisions through the local authenticated API. Templates stay CLI-only.
+- **Project storage:** The [storage panel](database-backup.md#one-project-from-the-dashboard) reports project payload sizes and creates single-project SQLite backups. Restore creates a separate file. A two-project WAL fixture verified project isolation, revision history, Git evidence, positions, archived decisions, checkpoints, error memory, cached embeddings and FTS5 search.
+- **Dashboard usage reports:** Local daily counters cover all seven MCP tools. [Usage reports](MCP.md#usage-reports) show measured response bytes, estimated tokens, tool totals and a CSV breakdown. A synthetic search on Windows dropped from 3,658 to 776 bytes at a 1,024-byte budget. The dashboard and CSV agreed on 2,882 bytes saved.
+- **Ecosystem and product validation:** Additional hosts, user interviews, competitor comparisons and further plugin types remain pending.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
 ## Decisions
@@ -94,5 +103,7 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 Closest competitors may match usability and quality. Explicit capture may be skipped. Windows path, permission and tool process behavior need live testing. Git evidence shows contextual compatibility and can have false review signals. Current project storage gives no protection against other code running with the same filesystem permissions. Token savings, install speed and cross-agent correctness are unmeasured. Decide whether to prioritize explicit Git-aware handoff, whether to accept the single-store isolation model, trial names and the acceptable first-host release boundary.
 
 ## Next recommended actions
+
+Add error editing and deletion, then scheduled local backups with recovery tests.
 
 Repeat the authenticated, repository-link Codex handoff from a clean installation before publishing the source preview. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.

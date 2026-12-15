@@ -25,20 +25,7 @@ class Checkpoint:
     payload: CheckpointPayload
 
 
-def save_checkpoint(
-    connection: sqlite3.Connection,
-    *,
-    project_id: str,
-    request_key: str,
-    session_id: str | None,
-    git_commit: str | None,
-    payload: CheckpointPayload,
-) -> Checkpoint:
-    """Save a checkpoint in a caller-owned SQLite write transaction."""
-    reject_secrets(
-        request_key, payload["objective"], *payload["completed"],
-        *payload["remaining"], *payload["blockers"],
-    )
+def initialize_checkpoints(connection: sqlite3.Connection) -> None:
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS session_checkpoints (
@@ -60,6 +47,23 @@ def save_checkpoint(
         ON session_checkpoints (project_id, session_id, sequence DESC)
         """
     )
+
+
+def save_checkpoint(
+    connection: sqlite3.Connection,
+    *,
+    project_id: str,
+    request_key: str,
+    session_id: str | None,
+    git_commit: str | None,
+    payload: CheckpointPayload,
+) -> Checkpoint:
+    """Save a checkpoint in a caller-owned SQLite write transaction."""
+    reject_secrets(
+        request_key, payload["objective"], *payload["completed"],
+        *payload["remaining"], *payload["blockers"],
+    )
+    initialize_checkpoints(connection)
 
     serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(json.dumps([session_id, serialized]).encode()).hexdigest()

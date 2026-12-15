@@ -11,6 +11,7 @@ from typing import Literal
 from ._mcp.launch import server_args
 from .embedding_model import SemanticSearchError, _load_encoder, model_directory
 from .project import ProjectResolutionError, resolve_git_project, run_git
+from .usage import TOOLS
 
 
 @dataclass(frozen=True)
@@ -116,10 +117,9 @@ def check_mcp(worktree: Path, database: Path) -> Check:
             protocol, tools = asyncio.run(_probe_mcp(worktree, database))
     except Exception:
         return Check("FAIL", "MCP stdio", "Local server handshake failed. Check the worktree and Python environment.")
-    expected = {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"}
-    if not expected <= tools:
+    if not TOOLS <= tools:
         return Check("FAIL", "MCP stdio", "Local server responded but required tools are missing.")
-    return Check("PASS", "MCP stdio", f"Protocol {protocol}. All {len(expected)} required tools are available.")
+    return Check("PASS", "MCP stdio", f"Protocol {protocol}. All {len(TOOLS)} required tools are available.")
 
 
 def installation_checks(worktree: Path, database: Path, *, semantic: bool, mcp: bool) -> list[Check]:

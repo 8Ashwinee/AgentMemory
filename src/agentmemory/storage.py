@@ -15,6 +15,8 @@ from .conflicts import (
 from .database.decision_duplicates import find_exact_active_decision
 from .database.store import createDecision, initialize_storage
 from .evidence import DecisionEvidence
+from .priority import priorities, prioritize
+from .retention import touch_decision
 from .secret_filter import reject_credential_path, reject_secrets
 
 _CURRENT_REVISION = """
@@ -74,6 +76,7 @@ def add_decision(
         connection, project_id=project_id, title=title, body=body, evidence=evidence, position=position,
     )
     if existing_id is not None:
+        touch_decision(connection, project_id, existing_id)
         return existing_id
 
     decision_id = createDecision(
@@ -90,6 +93,7 @@ def add_decision(
         _write_decision_evidence(connection, project_id, decision_id, evidence)
     if position is not None:
         write_position(connection, project_id, decision_id, position)
+    touch_decision(connection, project_id, decision_id)
     return decision_id
 
 def get_decision(
@@ -257,6 +261,7 @@ def update_decision(
             """,
             (title, body, project_id, decision_id),
         )
+        touch_decision(connection, project_id, decision_id)
 
 def list_decision_revisions(
     connection: sqlite3.Connection,
@@ -329,6 +334,7 @@ def unarchive_decision(
             "DELETE FROM decision_archives WHERE project_id = ? AND decision_id = ?", scope
         )
         if removed.rowcount:
+            touch_decision(connection, project_id, decision_id)
             return True
         if connection.execute(
             "SELECT 1 FROM decisions WHERE project_id = ? AND id = ?", scope
@@ -426,9 +432,11 @@ def search_decisions(
         ORDER BY bm25(decision_search), d.id
         LIMIT ?
         """,
-        (match_query, project_id, archived, limit),
+        (match_query, project_id, archived, limit + 3 if strict_query and not archived else limit),
     ).fetchall()
 
+    if strict_query and not archived and rows:
+        rows = prioritize(rows, priorities(connection, project_id), lambda row: row[0])[:limit]
     return [
         {"id": decision_id, "project_id": project, "title": title, "body": body}
         for decision_id, project, title, body in rows

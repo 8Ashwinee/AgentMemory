@@ -1,16 +1,28 @@
 # Codex source preview release checklist
 
-- [x] Verify the Windows, Linux and macOS CI jobs on the same candidate commit. [Candidate `8995ebe` CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49294747246)
+- [ ] Verify the Windows, Linux and macOS core CI jobs on the same candidate commit. [Candidate `3ea03f3` CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49477864578)
 - [ ] In an authenticated local Codex session, start in a temporary Git project with only the AgentMemory repository link. Record the Codex version, OS, tested AgentMemory revision and time to first handoff.
-- [ ] Store a synthetic decision and checkpoint. In a fresh session, read the decision and resume the checkpoint. Confirm a separate clone cannot retrieve them. Use this fixture for the preview demo.
-- [x] Build the wheel and source archive from the candidate commit. Install each in a fresh Python 3.12 environment outside the source tree and verify both CLI entry points, database operations and the local MCP handshake. [Three-platform LF package results](#lf-release-candidate-build)
+- [x] Demonstrate a decision and checkpoint across fresh Codex processes and verify independent clone isolation. [Animated walkthrough](assets/codex-handoff.gif) · [Video](assets/codex-handoff.mp4)
+- [x] Build and inspect the corrected wheel and source archive and verify clean CLI and MCP installations on all three platforms. [Candidate package results](#isolated-mcp-release-candidate)
 - [ ] Check the [installation guide](agent-setup.md), [local diagnostics](diagnostics.md), [contribution guide](../CONTRIBUTING.md) and [removal guide](uninstall.md). Describe hosted CI coverage separately from live coding-agent validation. Claude Code support stays pending until an authenticated handoff passes.
 - [x] Review runtime dependencies and inspect both distribution formats for private data and unexpected files. [Candidate review](#manual-security-and-package-review)
 - [x] Isolate MCP imports in setup and diagnostics and test migration of existing registrations. [Windows verification](#isolated-startup-verification)
-- [ ] **Release blocker** — build a new candidate containing the isolation fix and repeat CI, artifact inspection, clean installs and live handoff checks on that revision.
 - [ ] Publish the GitHub source preview after maintainer approval. Use the tested revision and list the environments validated by the live Codex handoff.
 
 PyPI distribution is a later step. Confirm the exact distribution name, rehearse the upload on TestPyPI and configure Trusted Publishing before an approved production upload. [TestPyPI guide](https://packaging.python.org/en/latest/guides/using-testpypi/) · [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
+
+## Isolated MCP release candidate
+
+On 2026-12-15, built AgentMemory 0.1.0 from Git archive `3ea03f3cd375fd7a1cf248286cb7137d5ab3cb01` with LF line endings and Python 3.12.15. Use the pair in `dist/codex-preview-3ea03f3-lf/` for further verification.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `agentmemory_local-0.1.0-py3-none-any.whl` | `8c140dc5e63a3a9fed0bb1489131745139d5d27a0d3dfd101ee9870aea40a03d` |
+| `agentmemory_local-0.1.0.tar.gz` | `d38e9a672a93da488b4b59dc77445a55c3fea7196f57ae519a03a03aa062ba13` |
+
+Windows 11 and Ubuntu on WSL2 tested this exact pair. The [macOS build and package checks](https://github.com/emirhannavdar/AgentMemory/actions/runs/49477953087/job/152314067236) independently reproduced both digests on Darwin 25.6.0. Each format passed a separate clean install, dependency checks, both entry points, CLI add/get, five-tool doctor, MCP get/search and checkpoint/resume with MCP 2.3.0.
+
+The independent Windows build in `dist/codex-preview-3ea03f3-windows/` also passed. Its source archive matched exactly. Its wheel SHA-256 was `25ec6bd52bebd73ebac1278f4e089b58c39970f00362b258392fe3623cea7312`. Only the ZIP creator system differed (Windows 0, Unix 3). All 40 member names and payloads matched, including `RECORD`. Checked both local builds against Git blobs, verified wheel record sizes and hashes and confirmed the expected 110 source archive entries.
 
 ## Build and inspect locally
 
@@ -101,6 +113,8 @@ Recomputed all four SHA-256 digests for the Windows and LF builds. Compared ever
 Both formats matched the declared dependencies. No databases, backups, local client settings, models, caches, absolute user paths or unexpected files were found. The credential scan flagged only synthetic examples in `tests/test_secret_filter.py` in each source archive. Manual inspection confirmed their test purpose.
 
 ## Verify handoff without model usage
+
+On Windows with Codex CLI `0.177.0-alpha.2.1` and candidate `3ea03f3`, the first recovery took 19.3 seconds including setup for both projects. A new Codex process recovered the SQLite decision and next step. Changing `storage.txt` withheld the decision body. An independent clone sharing the database could neither retrieve nor search the decision or resume the checkpoint. The 19.6-second animation illustrates these calls with synthetic data and edited timing. The authenticated install prompt remains a separate release check.
 
 With the locked environment and a local Codex CLI that supports App Server MCP tool calls, run:
 

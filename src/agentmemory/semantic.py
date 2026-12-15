@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .database.embeddings import CachedEmbedding, read_embeddings, save_embeddings
 from .embedding_model import MODEL_REVISION, _load_encoder, model_directory
+from .priority import priorities, prioritize
 from .storage import (
     SearchDocument,
     SearchMatch,
@@ -109,7 +110,7 @@ def semantic_search(
     if not 1 <= limit <= 100:
         raise ValueError("Search limit must be between 1 and 100.")
 
-    candidate_limit = min(100, max(20, 4 * limit)) if hybrid else limit
+    candidate_limit = min(100, max(20, 4 * limit)) if hybrid else limit + 3
     lexical: list[SearchDocument] = []
     identifier = None
     if _IDENTIFIER.fullmatch(query):
@@ -142,6 +143,8 @@ def semantic_search(
     matches = []
     with closing(sqlite3.connect(db_uri, uri=True)) as connection:
         connection.execute("BEGIN")
+        if not archived:
+            ranked = prioritize(ranked, priorities(connection, project_id), lambda row: row[0])
         for decision_id, title, body in ranked:
             current = get_decision(connection, project_id, decision_id, archived=archived)
             if current is not None and (current["title"], current["body"]) == (title, body):

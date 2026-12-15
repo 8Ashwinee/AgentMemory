@@ -4,6 +4,7 @@ from typing import Annotated
 
 import typer
 
+from ..conflicts import ConflictPeers, conflict_reason
 from ..database.store import find_git_project_id
 from ..evidence import DecisionEvidence, GitCheckout, capture_evidence, current_checkout, review_reasons
 from ..project import GitProject, ProjectResolutionError, resolve_git_project
@@ -72,6 +73,16 @@ def _review(checkout: GitCheckout | None, evidence: DecisionEvidence) -> list[st
         return review_reasons(checkout, evidence)
     except ProjectResolutionError:
         return ["Current Git history could not be verified."]
+
+
+def decision_review(
+    checkout: GitCheckout | None, evidence: DecisionEvidence | None, peers: ConflictPeers,
+) -> list[str]:
+    reasons = _review(checkout, evidence) if evidence is not None else []
+    if reasons:
+        return reasons
+    conflict = conflict_reason(peers, lambda item: _review(checkout, item))
+    return [conflict] if conflict else []
 
 
 def _show_provenance(evidence: DecisionEvidence) -> None:

@@ -9,8 +9,8 @@ from typing import Literal
 from .project import ProjectResolutionError, run_git
 
 
-ClientName = Literal["codex", "claude"]
-CONFIG_PATHS = {"codex": ".codex/config.toml", "claude": ".mcp.json"}
+ClientName = Literal["codex", "claude", "cursor"]
+CONFIG_PATHS = {"codex": ".codex/config.toml", "claude": ".mcp.json", "cursor": ".cursor/mcp.json"}
 SERVER_NAME = "agentmemory"
 
 
@@ -68,7 +68,7 @@ def _server_config(
                 return None
             if args[:3] == ["-I", "-m", "agentmemory.mcp_server"] and entry.get("args") == args[1:]:
                 entry["args"] = args
-                if client == "claude":
+                if client != "codex":
                     return (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
                 old = f"args = {json.dumps(args[1:], ensure_ascii=False)}"
                 new = f"args = {json.dumps(args, ensure_ascii=False)}"
@@ -78,8 +78,10 @@ def _server_config(
                         return updated.encode("utf-8")
         raise SetupError("An AgentMemory registration already exists with different settings.")
 
-    if client == "claude":
-        servers[SERVER_NAME] = {"type": "stdio", "command": command, "args": args}
+    if client != "codex":
+        servers[SERVER_NAME] = {"command": command, "args": args}
+        if client == "claude":
+            servers[SERVER_NAME]["type"] = "stdio"
         return (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
     entry = (

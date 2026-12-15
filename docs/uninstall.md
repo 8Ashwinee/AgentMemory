@@ -5,6 +5,7 @@ Close the project's coding-agent sessions first. Remove only the AgentMemory ent
 | Client | Entry added by AgentMemory setup |
 | --- | --- |
 | Codex | The `[mcp_servers.agentmemory]` section in the target worktree's `.codex/config.toml` |
+| Cursor | The `agentmemory` key inside `mcpServers` in the target worktree's `.cursor/mcp.json` |
 | Claude Code | The `agentmemory` key inside `mcpServers` in the target worktree's `.mcp.json` |
 
 Preserve other settings in the file. If you configured AgentMemory manually, remove it from the scope where you added it. Reopen the project and check that its AgentMemory tools are gone. To have the coding agent do this, ask it to remove only the project's AgentMemory MCP entry and preserve the database.

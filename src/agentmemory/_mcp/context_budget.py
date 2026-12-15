@@ -1,4 +1,16 @@
+from contextvars import ContextVar
+from dataclasses import dataclass
+
 from .schemas import DecisionListResult, ResumeResult
+
+
+@dataclass
+class BudgetMeasurement:
+    before_bytes: int | None = None
+
+
+# The MCP SDK may run synchronous tools on a worker thread with a copied context.
+measurement: ContextVar[BudgetMeasurement | None] = ContextVar("measurement", default=None)
 
 
 def _fits(result: DecisionListResult, byte_budget: int) -> bool:
@@ -8,7 +20,11 @@ def _fits(result: DecisionListResult, byte_budget: int) -> bool:
 
 def fit_context[Result: DecisionListResult](result: Result, byte_budget: int) -> Result:
     """Fit whole records in the budget while preserving their relative order."""
-    if _fits(result, byte_budget):
+    size = len(result.model_dump_json(indent=2).encode("utf-8"))
+    current = measurement.get()
+    if current is not None:
+        current.before_bytes = size
+    if size <= byte_budget:
         return result
 
     review_indices = {index for index, item in enumerate(result.decisions) if item.status == "needs_review"}

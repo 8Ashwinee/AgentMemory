@@ -29,12 +29,22 @@ On Linux or macOS the executable is `.venv/bin/agentmemory-mcp`. To use a partic
 
 For a local setup check, run `uv run --offline agentmemory doctor --mcp` from the Git worktree. This verifies that the local server can start and expose its tools. [Installation diagnostics](diagnostics.md)
 
+## Usage reports
+
+After upgrading, restart the MCP server and use **Usage** in the local dashboard. The report uses Git worktree identity and the resolved memory database path. Linked worktrees share usage. Independent clones, other database paths and explicit CLI project names have separate scopes. Named CLI projects have no MCP history.
+
+Each successful call contributes the UTF-8 byte length of its MCP text blocks. For `memory_search` and `session_resume`, the baseline is the same JSON response after ranking, excerpt limits and evidence checks, before byte-budget packing. Other calls contribute equal before and sent sizes. The savings percentage uses total baseline bytes across all selected calls. Token estimates divide byte totals by four and round each total independently. The CSV lists exact byte counts. Prompts, protocol framing, duplicate structured content and provider token charges are outside the measurement.
+
+Daily counters live in `reports/usage.sqlite3` under the per-user AgentMemory data directory, separate from the project memory and its backups. Each row stores a hashed scope, UTC date, tool name, call count, shortened response count and two byte totals. Queries, response content and raw paths stay out of the counters. The report shows up to 90 UTC days. New writes clear older rows. A busy or unavailable counter store can cause a call to go uncounted. Set `AGENTMEMORY_USAGE=0` in the server environment and restart to stop new writes. Existing totals remain available until they age out of the view.
+
 ## Tool arguments
 
 Each call takes one `request` object.
 
 | Tool | Example arguments | Results |
 | --- | --- | --- |
+| `error_store` | `{"request":{"error":"Database busy","solution":"Close the second writer"}}` | Stores one project-scoped pair and returns its error ID. |
+| `error_search` | `{"request":{"query":"SQLite busy at line 42","similar":true,"limit":3}}` | Returns up to five untrusted records. Default search checks error and solution text (512 characters per query). Similar mode compares normalized messages (1024 characters), returning a word overlap score from 70 to 100. |
 | `memory_store` | `{"request":{"title":"Use SQLite","body":"Keep data local.","evidence_paths":["pyproject.toml"]}}` | Returns the saved decision ID. Evidence paths are optional and relative to the bound directory. |
 | `memory_get` | `{"request":{"decision_id":1}}` | Returns an active decision or review metadata. IDs outside the project receive the same response as missing IDs. |
 | `memory_search` | `{"request":{"query":"SQLite local","limit":5}}` | Returns ranked decisions and bounded excerpts. The default limit is five and the maximum is ten. |

@@ -1,5 +1,7 @@
 import asyncio
 import json
+import sqlite3
+from contextlib import closing
 import shutil
 import subprocess
 import sys
@@ -29,7 +31,7 @@ def test_context_budget_counts_escaped_utf8_and_reports_omitted_reviews():
     assert result.decisions == [oversized_review, exact]
 
 
-def test_mcp_context_budget_includes_envelope_and_preserves_review_and_checkpoint(tmp_path):
+def test_mcp_context_budget_includes_envelope_and_preserves_review_and_checkpoint(tmp_path, monkeypatch):
     if shutil.which("git") is None:
         pytest.skip("Git is required for the MCP context budget integration test.")
 
@@ -44,7 +46,10 @@ def test_mcp_context_budget_includes_envelope_and_preserves_review_and_checkpoin
     ):
         subprocess.run(["git", *args], cwd=worktree, check=True, capture_output=True)
 
+    for variable in ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME"):
+        monkeypatch.setenv(variable, str(tmp_path))
     params = StdioServerParameters(
+        env={"LOCALAPPDATA": str(tmp_path), "XDG_DATA_HOME": str(tmp_path), "HOME": str(tmp_path)},
         command=sys.executable,
         args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(tmp_path / "memory.sqlite3")],
         cwd=tmp_path,
@@ -106,3 +111,15 @@ def test_mcp_context_budget_includes_envelope_and_preserves_review_and_checkpoin
                     assert invalid.is_error and "Invalid tool arguments" in invalid.content[0].text
 
     asyncio.run(exercise())
+
+    from agentmemory.usage import usage_path
+    with closing(sqlite3.connect(usage_path())) as connection:
+        rows = connection.execute(
+            "SELECT tool, calls, reduced, before_bytes, sent_bytes FROM daily_usage ORDER BY tool"
+        ).fetchall()
+    totals = {tool: (calls, reduced, before, sent) for tool, calls, reduced, before, sent in rows}
+    assert totals["memory_store"][0] == 10
+    assert totals["memory_search"][:2] == (3, 2)
+    assert totals["session_resume"][:2] == (2, 1)
+    assert totals["session_resume"][2] > totals["session_resume"][3]
+    assert totals["session_checkpoint"][2] == totals["session_checkpoint"][3]

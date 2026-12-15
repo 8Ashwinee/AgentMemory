@@ -63,7 +63,7 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
             listing = await producer.list_tools()
             tools = {tool.name: tool for tool in listing.tools}
             assert set(tools) == {
-                "memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume"
+                "memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search"
             }
             assert tools["memory_get"].annotations.read_only_hint is True
             assert tools["memory_search"].annotations.read_only_hint is False
@@ -98,6 +98,16 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
             )
             assert not saved.is_error
             decision_id = saved.structured_content["decision_id"]
+            error_request = {"error": "Database busy", "solution": "Close the second writer"}
+            recorded = await producer.call_tool("error_store", {"request": error_request})
+            assert recorded.structured_content["error_id"] == 1
+            search_request = {"request": {"query": "busy"}}
+            recalled = await producer.call_tool("error_search", search_request)
+            assert recalled.structured_content["errors"][0]["solution"] == error_request["solution"]
+            related = await producer.call_tool("error_search", {"request": {
+                "query": "Database busy, line 101", "similar": True,
+            }})
+            assert related.structured_content["errors"][0]["score"] == 100
 
             forbidden_store = await producer.call_tool("memory_store", {"request": {
                 "title": "Synthetic credential sample",
@@ -279,6 +289,8 @@ def test_mcp_stdio_decisions_across_worktrees(tmp_path, capfd, monkeypatch):
                 assert active_handoff.structured_content["unavailable_decision_ids"] == []
 
             async with client(independent) as other:
+                isolated = await other.call_tool("error_search", search_request)
+                assert isolated.structured_content["errors"] == []
                 missing = await other.call_tool("memory_get", {"request": {"decision_id": decision_id}})
                 matches = await other.call_tool("memory_search", {"request": {"query": "SQLite"}})
                 assert missing.is_error and missing.content[0].text == missing_message
