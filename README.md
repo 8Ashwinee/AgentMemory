@@ -1,14 +1,48 @@
 # AgentMemory
 
-![AgentMemory — Local project memory for coding agents](docs/assets/banner.png)
+**Give your coding agent a project history on day one.**
 
-[Install](#install) · [Try a handoff](#try-a-handoff) · [Dashboard](#open-the-local-dashboard) · [Contribute](#contribute) · [MIT](LICENSE)
+AgentMemory reads Git history and committed source files locally. Before you save a single memory, your agent can trace a dependency change to its commit, find related tests and tell you which questions the evidence leaves open.
 
-**When an agent remembers a decision, how does it know the code still agrees?**
+[Try Git Intelligence](#try-git-intelligence) · [Install](#install) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
 
-You told your agent to cache permission checks for one request. A week later, someone changes `auth.py` to cache them for an entire session. A search for “permissions” still finds the original decision. Acting on it could now introduce a bug.
+## Why did we remove Redis?
 
-AgentMemory can attach a Git commit and file fingerprints to that decision. When the file changes, the MCP tools flag the decision as `needs_review` and withhold the old text. You can inspect the original in the dashboard and decide what still applies. A changed file is a reason to check, not proof that a decision is wrong.
+Imagine joining a project and asking your agent to add caching. It finds Redis in the Git log. Should it bring Redis back?
+
+| What your agent can check | Evidence in this example |
+| --- | --- |
+| What changed? | One commit added Redis to the cache package. A later commit reverted that change. Both appear in the timeline below. |
+| What does the project use today? | The scanned `pyproject.toml` no longer lists Redis. The cache module imports SQLite. |
+| Why was Redis removed? | **Reason unknown.** The revert gives no explanation. |
+| What should the agent remember? | You review the evidence and decide whether to save a decision, link an existing one or dismiss the finding. |
+
+![Git Intelligence in a sample project showing the Redis addition, its revert and an unknown reason](docs/assets/git-intelligence.png)
+
+**What happens a month later?** If someone changes a file attached to a decision, AgentMemory flags it as `needs_review` and withholds the old text from the agent. You can inspect the original in the dashboard and decide what still applies.
+
+## Try Git Intelligence
+
+**Available from source on `main`.** The [PyPI RC1 package](https://pypi.org/project/agentmemory-local/0.1.0rc1/) predates this feature.
+
+With Git, Python 3.12+ and [uv](https://docs.astral.sh/uv/), clone AgentMemory alongside your project. Replace `my-project` with your existing repository folder.
+
+```sh
+git clone https://github.com/emirhannavdar/AgentMemory.git
+cd my-project
+uv run --project ../AgentMemory agentmemory git scan --dry-run
+uv run --project ../AgentMemory agentmemory git scan --limit 200
+uv run --project ../AgentMemory agentmemory git overview
+uv run --project ../AgentMemory agentmemory dashboard
+```
+
+Open **Git Intelligence → Timeline** and filter by **dependency**. The scan reads committed files at HEAD and up to 200 reachable commits. Derived observations stay in local SQLite. To remove scans across linked worktrees, run `uv run --project ../AgentMemory agentmemory git clear`. Saved decisions remain.
+
+With the [source MCP server](docs/MCP.md) registered, try this prompt.
+
+> Before editing the cache module, use git_overview and git_findings to check what changed. Cite the relevant files and commits. Tell me which decisions are confirmed and which questions are still open. Do not modify anything.
+
+[How scans work and what they skip](docs/git-history-intelligence.md) · [Measured results on synthetic repositories](docs/git-discovery-benchmark.md)
 
 ## Why use it?
 
@@ -22,24 +56,7 @@ AgentMemory can attach a Git commit and file fingerprints to that decision. When
 
 The CLI, dashboard and MCP server share a local SQLite database. You choose what to save. There is no background chat scraping, hosted memory service or required embedding API.
 
-## Discover an existing project
-
-**Source preview only.** Git Intelligence is available on `main` and is absent from PyPI 0.1.0rc1.
-
-Imagine opening an unfamiliar repository with no saved decisions. Redis appears in an old commit. A later commit removes it. Does the team prohibit Redis? The timeline can show both changes and check the current manifest. If nobody documented the reason, the answer stays **Reason unknown**.
-
-From the target Git worktree, use the source checkout in a separate directory. Replace `/path/to/AgentMemory` with its absolute path.
-
-```sh
-uv run --project /path/to/AgentMemory agentmemory git scan --dry-run
-uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
-uv run --project /path/to/AgentMemory agentmemory git findings --kind dependency
-uv run --project /path/to/AgentMemory agentmemory dashboard
-```
-
-Open **Git Intelligence → Timeline**. Review the evidence before saving a decision. The default scan reads committed files at HEAD and stores derived observations locally. Use `agentmemory git clear` with the same installation and database to remove scans across linked worktrees. [Scope, privacy, review and benchmarks](docs/git-history-intelligence.md)
-
-![Git Intelligence timeline showing a Redis addition and a subsequent revert with an unknown reason](docs/assets/git-intelligence.png)
+![AgentMemory — Local project memory for coding agents](docs/assets/banner.png)
 
 ## Install
 
@@ -136,6 +153,8 @@ Use **Decisions → Export** for Markdown or JSONL. Review the [export rules](do
 [Dashboard and CLI guide](docs/dashboard.md) · [Memory Health](docs/memory-health.md) · [Plugins](docs/plugins.md) · [Architecture and research](docs/README.md)
 
 ## Contribute
+
+[Good first issues](https://github.com/emirhannavdar/AgentMemory/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) · [Help wanted](https://github.com/emirhannavdar/AgentMemory/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) · [Ask a question](https://github.com/emirhannavdar/AgentMemory/discussions/categories/q-a)
 
 One useful contribution is a case where your agent **should have questioned an old decision**. Can you reproduce it with two small files and a checkpoint? Share the expected behavior, the actual result and your OS and client versions in a [sanitized issue](https://github.com/emirhannavdar/AgentMemory/issues/new). Never include private project data or credentials.
 
