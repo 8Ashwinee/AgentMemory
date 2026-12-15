@@ -18,24 +18,67 @@ function usageBreakdown(rows, key) {
   const table = element("table", "", "usage reportTable");
   const heading = element("tr");
   const label = key === "day" ? "Day (UTC)" : "MCP tool";
-  for (const field of [label, "Calls", "Sent", "Est. saved"]) {
-    heading.append(element("th", field));
-  }
-  table.append(heading);
+  const wrapper = element("div");
+  const body = element("tbody");
+  const controls = element("footer");
+  const count = element("span");
+  const back = element("button", "Previous");
+  const next = element("button", "Next");
+  const search = element("input");
+  search.type = "search";
+  search.placeholder = key === "day" ? "Filter dates" : "Filter tools";
+  search.setAttribute("aria-label",search.placeholder);
+  controls.append(count, back, next);
+  table.createTHead().append(heading);
+  table.append(body);
   const groups = new Map();
   for (const row of rows) {
     if (!groups.has(row[key])) groups.set(row[key], []);
     groups.get(row[key]).push(row);
   }
-  for (const [name, entries] of groups) {
+  const data = Array.from(groups, ([name, entries]) => {
     const total = usageTotals(entries);
-    const line = element("tr");
-    for (const value of [name, total.calls, formatBytes(total.sent), estimatedTokens(total.saved)]) {
-      line.append(element("td", value));
+    return [name, total.calls, total.sent, estimatedTokens(total.saved)];
+  });
+  let offset = 0;
+  let sort = 0;
+  let direction = key === "day" ? -1 : 1;
+  function update() {
+    const term = search.value.toLowerCase().trim();
+    const matches = data.filter(([name])=>name.toLowerCase().includes(term));
+    matches.sort((a,b)=>direction * (sort ? a[sort]-b[sort] : a[0].localeCompare(b[0])));
+    body.replaceChildren();
+    for (const values of matches.slice(offset,offset+pageSize)) {
+      const row = body.insertRow();
+      values.forEach((value,index)=>row.insertCell().textContent = index === 2 ? formatBytes(value) : value);
     }
-    table.append(line);
+    for (const th of heading.cells) {
+      th.setAttribute("aria-sort", th.cellIndex !== sort ? "none" : direction === 1 ? "ascending" : "descending");
+    }
+    back.disabled = !offset;
+    next.disabled = offset + pageSize >= matches.length;
+    count.textContent = matches.length ? (offset+1) + "–" + Math.min(offset+pageSize,matches.length) + " of " + matches.length : "No matches";
   }
-  return table;
+  for (const title of [label,"Calls","Sent","Est. saved"]) {
+    const cell = element("th");
+    const button = element("button",title);
+    button.onclick = () => {
+      direction = sort === cell.cellIndex ? -direction : -1;
+      sort = cell.cellIndex;
+      offset = 0;
+      update();
+    };
+    cell.append(button);
+    heading.append(cell);
+  }
+  search.oninput = () => { offset = 0; update(); };
+  back.onclick = () => { offset -= pageSize; update(); };
+  next.onclick = () => { offset += pageSize; update(); };
+  if (data.length > 1) wrapper.append(search);
+  wrapper.append(table);
+  if (data.length > pageSize) wrapper.append(controls);
+  update();
+  return wrapper;
 }
 
 function downloadUsage(rows) {
@@ -54,7 +97,7 @@ function downloadUsage(rows) {
 
 function renderUsage(report) {
   if (!report.git) {
-    section("Git project required", "MCP uses Git project identity. Open the dashboard from the worktree without --project to view its usage.");
+    surface.append(element("h3","Git project required"),element("p", "MCP uses Git project identity. Open the dashboard from the worktree without --project to view its usage."));
     return;
   }
   const period = element("select");
@@ -68,7 +111,7 @@ function renderUsage(report) {
   toolbar.append(period, download);
   const body = element("div");
   body.setAttribute("aria-live", "polite");
-  detail.append(toolbar, body);
+  surface.append(toolbar, body);
 
   function update() {
     const start = new Date(report.today + "T00:00:00Z");
@@ -85,8 +128,8 @@ function renderUsage(report) {
     }
     const total = usageTotals(rows);
     const percent = total.before ? (100 * total.saved / total.before).toFixed(1) : "0";
-    const saved = estimatedTokens(total.saved).toLocaleString();
-    const sent = estimatedTokens(total.sent).toLocaleString();
+    const saved = estimatedTokens(total.saved).toLocaleString("en-US");
+    const sent = estimatedTokens(total.sent).toLocaleString("en-US");
     const comparison = element("div", "", "comparison");
     for (const [label, bytes] of [["Before budget", total.before], ["Sent", total.sent]]) {
       const bar = element("progress");
@@ -107,16 +150,16 @@ function renderUsage(report) {
   update();
 }
 
-$("#usage").onclick = async () => {
-  openPanel("Usage & token savings", false);
-  const current = revision;
-  detail.append(element("p", "Loading local report…"));
+async function showUsage() {
+  surface.replaceChildren();
+  const current = generation;
+  surface.append(element("p", "Loading local report…"));
   try {
     const report = await api("usage");
-    if (current !== revision) return;
-    detail.replaceChildren();
+    if (current !== generation) return;
+    surface.replaceChildren();
     renderUsage(report);
   } catch (error) {
-    if (current === revision) detail.replaceChildren(element("p", "Could not load usage. " + error.message));
+    if (current === generation) surface.replaceChildren(element("p", "Could not load usage. " + error.message));
   }
 };

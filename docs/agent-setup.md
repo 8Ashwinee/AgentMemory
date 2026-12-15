@@ -10,7 +10,7 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 When saving a handoff, return the checkpoint ID and session ID to the user. In the next session pass exactly one ID to `session_resume`. A request for the latest checkpoint needs the session ID.
 
-For the package installation route after the RC is available on PyPI, run `uv tool install agentmemory-local==0.1.0rc1`, then `agentmemory setup --client codex` in the target worktree. Keep that tool environment installed. The repository route below also works before publication.
+For the [published preview](https://pypi.org/project/agentmemory-local/0.1.0rc1/), run `uv tool install agentmemory-local==0.1.0rc1`, then `agentmemory setup --client codex` in the target worktree. Keep that tool environment installed. Use the repository route below for the current source version.
 
 1. Record the user's current Git worktree as the target before changing directories. The AgentMemory repository is the installation source. Ask for the target only when the current workspace has none or the intended project is unclear.
 2. Clone the supplied AgentMemory repository into a persistent directory under the user's home outside the target project. Reuse an existing AgentMemory checkout with the setup command when available. Preserve local edits and use the existing checkout's version if the user asks to keep it.
@@ -36,3 +36,30 @@ Codex's default workspace policy protects `.codex` and Git's metadata. If `setup
 Codex uses the worktree's `.codex/config.toml`. Claude Code uses its `.mcp.json`. Cursor uses `.cursor/mcp.json` with an `mcpServers.agentmemory` entry. Setup adds only the AgentMemory entry, preserves other settings, and excludes the local file through Git's local ignore rules. Identical registrations can be checked again with the same command. If the file is tracked or an incompatible AgentMemory registration already exists, setup preserves it and reports the conflict. Client trust settings stay under the user's control. [Codex project MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#configure-with-configtoml) · [Claude Code project scope](https://code.claude.com/docs/en/mcp#project-scope)
 
 Run setup for each client in the same target worktree to use its shared local memory. First-time installation needs network access to fetch the source, Python and dependencies when they are absent. The running MCP server and SQLite database stay local. The first successful memory write creates the database if necessary. [Installation diagnostics](diagnostics.md) · [MCP tools and manual setup](MCP.md)
+
+## Separate work and personal memory
+
+Codex, Claude Code and Cursor handle sign-in. AgentMemory uses the local Git identity and SQLite file. Changing the account or model in your client leaves this scope unchanged. Linked worktrees share a Git identity, but each needs its own registration. Independent clones have distinct identities even when they share a remote.
+
+For separate contexts, start with two independent clones called `work-app` and `personal-app`. Run the following from their parent directory. Keep the databases outside both repositories. Replace `codex` with `claude` or `cursor` to set up another client.
+
+```sh
+agentmemory setup --client codex --worktree ./work-app --db ./work.sqlite3
+agentmemory setup --client codex --worktree ./personal-app --db ./personal.sqlite3
+```
+
+Open the matching dashboard from inside each clone, in separate terminals.
+
+```sh
+cd work-app
+agentmemory dashboard --db ../work.sqlite3
+```
+
+```sh
+cd personal-app
+agentmemory dashboard --db ../personal.sqlite3
+```
+
+Open [Agents](dashboard.md#check-which-agents-share-memory) and compare the absolute paths. **Copy setup** preserves the active custom database. Use the same explicit `--db` for CLI commands. Without an explicit database the running server may inherit `AGENTMEMORY_DB` from its client. Setup preserves conflicting registrations for the same client in a worktree. Review them locally before switching.
+
+Separate files help avoid accidental sharing. Anyone with filesystem access under the same OS profile may still read both files and backups. Use separate OS users and filesystem permissions for access control. Review client privacy settings before sharing retrieved content with a model provider.

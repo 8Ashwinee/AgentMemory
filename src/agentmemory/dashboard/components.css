@@ -1,0 +1,70 @@
+dialog {
+  width:min(560px,94%); max-height:86dvh; margin:auto; border:1px solid var(--edge);
+  border-radius:12px; color:var(--fg); background:var(--box); padding:24px;
+  overflow-wrap:anywhere; overscroll-behavior:contain
+}
+dialog[open],#toast {animation:arrive .14s ease-out}
+@keyframes arrive {from {opacity:0; transform:translateY(5px)}}
+dialog::backdrop {background:var(--veil)}
+dialog .heading {align-items:start; flex-wrap:nowrap; margin-bottom:14px}
+dialog h2 {font-size:19px; line-height:1.4; letter-spacing:-.4px}
+#close {flex:none; margin:-3px -5px 0 0}
+dialog h3,.page:not(.Overview) h3 {margin:22px 0 6px}
+dialog h3 {font-size:12px; color:var(--muted)}
+dialog p {white-space:pre-wrap; margin:8px 0}
+dialog .actions {margin-top:20px}
+dialog label {display:grid; gap:7px; font-size:13px; font-weight:520; margin:14px 0}
+dialog input,dialog textarea {width:100%; background:var(--bg); font-weight:420; line-height:1.65}
+textarea {resize:vertical}
+#confirm {width:min(410px,94%)}
+#confirm .actions {justify-content:end}
+.related {margin-top:8px; width:100%; justify-content:start; text-align:left; overflow-wrap:anywhere}
+.commands {max-height:48dvh; overflow:auto; margin-top:12px}
+.commands button {border:0; justify-content:start; width:100%; text-align:left}
+.commands button:focus {background:var(--soft); outline-offset:-2px}
+.commands small {margin-left:auto; white-space:nowrap}
+#toast {position:fixed; bottom:24px; right:24px; padding:12px 18px; background:var(--fg); color:var(--bg); border-radius:7px; z-index:5}
+.page:not(.Overview) {max-width:960px; overflow-wrap:anywhere}
+.page:not(.Overview) p {margin:12px 0; max-width:74ch}
+details {border-bottom:1px solid var(--line)}
+details[open] {padding-bottom:16px}
+summary {padding:15px 0; font-size:14px; font-weight:520}
+summary .status {float:right; margin-left:8px}
+.checkRow summary {display:flex; gap:8px; align-items:center}
+.checkRow summary::before {content:""; width:6px; height:6px; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); margin:0 4px; flex:none}
+.checkRow[open] summary::before {transform:rotate(45deg)}
+.checkRow summary .status {margin-left:auto}
+summary::marker {color:var(--muted)}
+.healthSummary,.reportTools {background:var(--soft); border:1px solid var(--line); padding:15px 18px; border-radius:var(--radius); margin-bottom:12px}
+.healthSummary strong {font-size:18px}
+.reportTools {justify-content:space-between}
+.pluginText,.location {background:var(--soft); border-radius:6px; font:13px/1.55 var(--mono); white-space:pre-wrap; padding:14px}
+.settingsGroup {border-top:1px solid var(--line); margin:18px 0}
+.settingsGroup label,.backup {display:flex; justify-content:space-between; align-items:center; gap:14px; margin:10px 0}
+.settingsGroup :is(select,input[type=number]) {width:170px; max-width:46%}
+input[type=checkbox] {width:17px; min-height:17px; accent-color:var(--accent)}
+.savedTokens {display:block; margin-top:25px; color:var(--accent)}
+.comparison {display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; margin:18px 0; font-size:13px}
+progress {width:100%; accent-color:var(--accent)}
+table {width:100%; border-collapse:collapse; font-size:13px}
+th,td {text-align:right; border-bottom:1px solid var(--line); padding:11px 9px}
+th {font-size:12px; font-weight:500; color:var(--muted); background:var(--soft)}
+:is(th,td):first-child {text-align:left}
+@media(max-width:620px) {
+  dialog {padding:18px}
+  .settingsGroup label {font-size:13px}
+  table,th {font-size:12px}
+  th,td {padding:10px 4px}
+  .reportTools {padding:8px}
+  .reportTools select {max-width:55%}
+}
+
+.reportTable th {padding:4px}
+.reportTable th button {background:var(--ghost); color:inherit; border:0; padding:4px; font-size:12px}
+th[aria-sort=ascending] button::after {content:"↑"}
+th[aria-sort=descending] button::after {content:"↓"}
+.usage input {margin:4px 0 10px}
+@media(max-width:560px) {
+  .reportTable th button {padding:0; gap:2px; font-size:11px}
+  .reportTable th {padding:2px}
+}

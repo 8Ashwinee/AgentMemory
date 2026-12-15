@@ -1,0 +1,27 @@
+/* Hallmark | custom | shape: app screen | project scope and local agent registrations */
+/* Critique: distinguish matching settings from a successful handshake. */
+#guide {width:auto; margin-left:auto; padding-inline:9px; gap:7px}
+#refresh,#quick {margin-left:0}
+.onboarding {grid-column:1/-1}
+.Overview .onboarding {border:1px solid var(--line); padding:16px 20px; border-radius:var(--radius)}
+.onboarding .sectionTitle,.agents .sectionTitle {padding:0}
+.onboarding ol {line-height:1.8; padding-left:20px}
+.onboarding li::marker {color:var(--muted)}
+.agents .scopeSummary {background:var(--box); border:1px solid var(--line); border-radius:var(--radius); padding:4px 19px}
+.scopeSummary dl {display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 24px}
+.scopeSummary dt {color:var(--muted)}
+.scopeSummary dd {margin:0; font:13px/1.6 var(--mono)}
+.agents>h2 {margin-top:26px}
+.agents .sectionTitle {margin-bottom:12px}
+.agentRow {display:flex; align-items:center; gap:12px; justify-content:space-between; padding-block:16px; border-bottom:1px solid var(--line)}
+.agents .agentRow h3 {margin:0; display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.agents .agentRow p {margin:5px 0 0}
+.agentRow button {flex:none}
+@media(max-width:740px) {
+  #guide span {display:none}
+  #guide {padding-inline:4px}
+  .agentRow {align-items:start; flex-direction:column}
+  .scopeSummary dl {display:block}
+  .scopeSummary dt {margin-top:12px}
+  header #crumb {max-width:20%}
+}

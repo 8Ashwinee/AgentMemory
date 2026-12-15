@@ -1,0 +1,240 @@
+"""Optional Chromium regressions. Run with uv run --with playwright pytest tests/test_dashboard_browser.py."""
+
+import os
+import sqlite3
+import subprocess
+from contextlib import closing
+from pathlib import Path
+from threading import Thread
+
+import pytest
+
+from agentmemory.checkpoints import save_checkpoint
+from agentmemory.database.store import register_git_project
+from agentmemory.project import resolve_git_project
+from agentmemory.dashboard.data import Dashboard
+from agentmemory.dashboard.server import LocalServer
+from agentmemory.storage import add_decision, initialize_storage
+
+
+@pytest.fixture
+def browser_page(tmp_path, monkeypatch):
+    playwright = pytest.importorskip("playwright.sync_api")
+    for variable in ("LOCALAPPDATA", "HOME", "XDG_DATA_HOME"):
+        monkeypatch.setenv(variable, str(tmp_path))
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    memory = Dashboard(tmp_path, resolve_git_project(tmp_path), tmp_path / "ui.sqlite3")
+    with closing(sqlite3.connect(memory.database)) as db, db:
+        initialize_storage(db)
+        project = register_git_project(db, memory.scope)
+        for i in range(12):
+            add_decision(db, project_id=project, title=f"Choice {i}", body="Test rationale")
+        for value in ("sqlite", "redis"):
+            add_decision(db, project_id=project, title=value, body="Jobs",
+                         decision_key="queue", decision_value=value)
+        save_checkpoint(
+            db, project_id=project, request_key="demo", session_id=None, git_commit=None,
+            payload=dict(objective="Review access", completed=[], remaining=["Recheck scope"],
+                         blockers=[], decision_ids=[1]),
+        )
+        add_decision(db, project_id="project-b", title="Outside scope", body="Private")
+    with LocalServer(memory, 0) as http, playwright.sync_playwright() as engine:
+        binary = os.environ.get("CHROME_PATH") or engine.chromium.executable_path
+        if not Path(binary).is_file():
+            pytest.skip("Install Chromium with Playwright or set CHROME_PATH")
+        browser = engine.chromium.launch(executable_path=binary)
+        thread = Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        errors = []
+        try:
+            page = browser.new_page(locale="en-US")
+            page.set_default_timeout(10000)
+            page.set_default_navigation_timeout(30000)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"http://{http.host}/#{http.token}", wait_until="domcontentloaded")
+            page.wait_for_selector(".stats")
+            yield page
+            assert not errors
+        finally:
+            browser.close()
+            http.shutdown()
+            thread.join()
+
+
+def test_quick_start_and_agents(browser_page):
+    page = browser_page
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.click('.onboarding button:text("Skip")')
+    page.reload()
+    page.wait_for_selector(".stats")
+    assert not page.locator(".onboarding").count()
+    page.focus("#guide")
+    page.keyboard.press("Enter")
+    page.click("#detail .primary")
+    page.wait_for_selector(".agentRow")
+    assert page.locator(".agentRow").count() == 3
+    assert "ui.sqlite3" in page.inner_text(".scopeSummary")
+    page.locator(".agentRow button").first.click()
+    command = page.evaluate("navigator.clipboard.readText()")
+    assert "--client codex" in command and "--db" in command and "ui.sqlite3" in command
+    page.click('button:text("Copy search prompt")')
+    assert "memory_search" in page.evaluate("navigator.clipboard.readText()")
+    page.click('button:text("Check local MCP")')
+    page.wait_for_selector(".agents .healthy[role=status]", timeout=45000)
+    page.click("#theme")
+    page.set_viewport_size(dict(width=375, height=820))
+    page.click('.agents button:text("Refresh")')
+    page.wait_for_selector(".agentRow")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_navigation_search_and_theme(browser_page):
+    page = browser_page
+    page.click("#theme")
+    theme = page.get_attribute("html", "data-theme")
+    page.click("#Decisions")
+    page.click("#next")
+    page.reload()
+    page.wait_for_selector(".record")
+    assert page.inner_text("#count") == "11–14 of 14"
+    assert page.get_attribute("html", "data-theme") == theme
+    page.click("#back")
+    page.select_option("#filter", "conflict")
+    assert page.locator(".record").count() == 2
+    page.fill("#search", "redis")
+    assert page.locator(".record").count() == 1
+    assert "redis" not in page.url
+    page.keyboard.press("Control+k")
+    page.fill("#detail input", "Outside scope")
+    assert page.locator(".commands button").count() == 0
+    page.fill("#detail input", "Choice 11")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#modal[open] #detail p")
+    assert page.inner_text("#dialogTitle") == "Choice 11"
+    page.keyboard.press("Escape")
+    page.keyboard.press("Meta+k")
+    page.wait_for_selector(".commands")
+    page.fill("#detail input", "cache")
+    page.keyboard.press("Escape")
+    page.click("#projectPicker")
+    page.fill("#detail input", "https://example.invalid/")
+    page.click("#detail button[type=submit]")
+    page.wait_for_selector("#message:not(:empty)")
+    page.keyboard.press("Escape")
+    page.click("#collapse")
+    page.reload()
+    page.wait_for_selector("#expand")
+    page.click("#expand")
+    for name in ("Overview", "Decisions", "Sessions", "Conflicts", "Errors", "Archive",
+                 "health", "usage", "plugins", "agents", "storage", "settings"):
+        page.click("#" + name)
+        assert page.get_attribute("#" + name, "aria-current") == "page"
+        assert not page.locator("dialog[open]").count()
+    for width in (1920, 1440, 1280, 768, 375):
+        page.set_viewport_size(dict(width=width, height=880))
+        if width < 961:
+            page.click("#expand")
+        page.click("#Overview")
+        page.wait_for_selector(".stats")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#quick")
+    page.keyboard.press("Escape")
+    page.click("#expand")
+    page.click("#collapse")
+    assert not page.is_visible("#sidebar")
+
+
+def test_edit_history_and_conflict(browser_page):
+    page = browser_page
+    page.click("#create")
+    page.fill("#edit input", "Draft")
+    page.keyboard.press("Escape")
+    page.click("#keep")
+    assert page.input_value("#edit input") == "Draft"
+    page.mouse.click(2, 2)
+    page.click("#accept")
+    assert not page.locator("dialog[open]").count()
+    page.click("#Decisions")
+    page.locator(".record .row").filter(has_text="Choice 11").click()
+    page.get_by_text("Edit decision", exact=True).click()
+    page.fill("#edit input", "Changed")
+    page.click("#edit [type=submit]")
+    page.wait_for_selector("#detail p:text('Choice 11')")
+    page.keyboard.press("Escape")
+    page.click("#Conflicts")
+    page.locator(".record .row").first.click()
+    page.get_by_text("Keep redis and archive 1").click()
+    page.click("#accept")
+    page.wait_for_selector("text=No conflicts found")
+    page.click("#Archive")
+    page.locator(".record .row").click()
+    page.get_by_text("Restore decision").click()
+    page.wait_for_selector("#Decisions[aria-current]")
+
+
+def test_errors_and_settings(browser_page):
+    page = browser_page
+    page.click("#Errors")
+    page.click("#create")
+    page.fill("#edit [name=title]", "File locked")
+    page.fill("#edit [name=body]", "Close editor")
+    page.click("#edit [type=submit]")
+    page.locator(".more").click()
+    page.get_by_text("Edit error").click()
+    page.fill("#edit [name=body]", "Close all editors")
+    page.click("#edit [type=submit]")
+    page.wait_for_selector("#detail p:text('Close all editors')")
+    page.get_by_text("Delete error").click()
+    page.get_by_text("Delete permanently").click()
+    page.wait_for_selector("text=No errors saved")
+    page.click("#settings")
+    page.fill("[name=archive_days]", "120")
+    page.click("#Overview")
+    page.click("#keep")
+    page.get_by_text("Save preferences").click()
+    page.wait_for_selector("#toast:text('Preferences saved')")
+    page.reload()
+    assert page.input_value("[name=archive_days]") == "120"
+
+
+def test_copy_checkpoint_and_health_filters(browser_page):
+    page = browser_page
+    page.context.grant_permissions(["clipboard-write", "clipboard-read"])
+    page.click(".resume")
+    assert page.inner_text("#dialogTitle") == "Review access"
+    checkpoint = page.locator("h3:text-is('Checkpoint ID') + p").inner_text()
+    page.keyboard.press("Escape")
+    assert page.locator(".resume").evaluate("el => document.activeElement === el")
+    page.click(".handoff .copyPrompt")
+    page.wait_for_selector("#toast:text('Resume prompt copied')")
+    prompt = page.evaluate("navigator.clipboard.readText()")
+    assert checkpoint in prompt and "session_resume" in prompt
+    assert "Recheck scope" not in prompt and page.url.split("#")[1].split("?")[0] not in prompt
+    page.click("#health")
+    page.select_option(".healthSummary select", "review")
+    assert page.locator(".checkRow .warning").count() > 0
+    assert page.locator(".checkRow .healthy").count() == 0
+    page.select_option(".healthSummary select", "healthy")
+    assert page.locator(".checkRow .healthy").count() > 0
+    assert page.locator(".checkRow .warning").count() == 0
+
+
+def test_token_period_and_keyboard_on_chart(browser_page):
+    page = browser_page
+    page.route("**/api/usage", lambda route: route.fulfill(json={
+        "git": True, "today": "2026-12-15", "days": 90,
+        "rows": [dict(day="2026-12-05", tool="memory_get", calls=1,
+                      reduced=1, before_bytes=400, sent_bytes=160)],
+    }))
+    page.click("#refresh")
+    page.wait_for_selector(".curve")
+    assert page.inner_text(".trend strong") == "60"
+    page.locator(".point").last.focus()
+    page.keyboard.press("ArrowLeft")
+    assert "Dec 14" in page.inner_text(".point:focus .tip")
+    page.select_option(".activity select", "7")
+    assert "No MCP calls" in page.inner_text(".trend")
+    page.select_option(".activity select", "30")
+    assert page.locator(".point").count() == 30

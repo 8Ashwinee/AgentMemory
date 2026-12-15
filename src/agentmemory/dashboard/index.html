@@ -3,10 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore local decisions, conflicts and session checkpoints for this project.">
-  <title>AgentMemory | Project memory</title>
+  <meta name="description" content="Review decisions, sessions and memory health in the current local project.">
+  <title>AgentMemory</title>
+  <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="dashboard.css">
+  <script src="theme.js"></script>
+  <script defer src="icons.js"></script>
   <script defer src="dashboard.js"></script>
+  <script defer src="modal.js"></script>
+  <script defer src="records.js"></script>
   <script defer src="details.js"></script>
   <script defer src="recall.js"></script>
   <script defer src="backups.js"></script>
@@ -14,58 +19,68 @@
   <script defer src="settings.js"></script>
   <script defer src="health.js"></script>
   <script defer src="plugins.js"></script>
+  <script defer src="handoff.js"></script>
+  <script defer src="activity.js"></script>
+  <script defer src="overview.js"></script>
+  <script defer src="palette.js"></script>
+  <script defer src="agents.js"></script>
+  <script defer src="navigation.js"></script>
 </head>
 <body>
-<header>
-  <div class="wrap bar">
-    <strong class="brand"><i data-icon="layers"></i>AgentMemory</strong>
-    <span class="project"><i data-icon="folder"></i><span id="project">Local project</span></span>
-    <button id="usage" title="Usage and token savings"><i data-icon="chart"></i>Usage</button>
-    <button id="refresh" title="Refresh memory" aria-label="Refresh memory"><i data-icon="refresh"></i></button>
-    <button id="theme" title="Toggle theme" aria-label="Toggle theme"><i data-icon="moon"></i></button>
+<aside id="sidebar" aria-label="Workspace">
+  <div class="brand"><img width="28" height="28" src="mark.svg" alt=""><strong>AgentMemory</strong>
+    <button type="button" id="collapse" title="Collapse sidebar" aria-label="Collapse sidebar"><i data-icon="panel"></i></button>
   </div>
-</header>
-<main class="wrap">
-  <div class="heading">
-    <h1>Project memory</h1>
-    <div class="actions projectTools">
-      <button id="health"><i data-icon="pulse"></i>Memory health</button>
-      <button id="plugins"><i data-icon="plugin"></i>Plugins</button>
-      <button class="primary" id="create"><i data-icon="plus"></i><span>Add decision</span></button>
-    </div>
+  <button type="button" id="projectPicker" title="Select project" aria-label="Select project"><i data-icon="folder"></i><span id="project" class="ellipsis">Local project</span><i data-icon="switch"></i></button>
+  <button type="button" title="Global search" id="global" aria-label="Global search"><i data-icon="search"></i><span>Search</span><kbd>Ctrl K</kbd></button>
+  <nav aria-label="Project pages"></nav>
+  <div class="bottom">
+    <button type="button" id="theme" aria-label="Toggle theme"></button>
+    <div class="local"><i data-icon="lock"></i><span>Stored locally</span></div>
   </div>
-  <noscript>Enable JavaScript to access your local project memory.</noscript>
-  <section id="stats" aria-label="Memory totals"></section>
-  <nav aria-label="Memory views"></nav>
-  <section class="panel" aria-label="Records">
-    <div class="tools">
-      <label class="query"><i data-icon="search"></i><input type="search" id="search" aria-label="Search records" placeholder="Search decisions"></label>
-      <select id="sort" aria-label="Sort records">
-        <option value="priority">Priority</option>
-        <option value="new">Newest first</option>
-        <option value="old">Oldest first</option>
-        <option value="title">Title A to Z</option>
-      </select>
+</aside>
+<main>
+  <header><button type="button" id="expand" title="Open sidebar" aria-label="Open sidebar"><i data-icon="panel"></i></button>
+    <span id="crumb"></span><i data-icon="right"></i><span id="current"></span>
+    <button type="button" id="guide" title="Quick start" aria-label="Quick start"><i data-icon="guide"></i><span>Quick start</span></button>
+    <button type="button" id="quick" aria-label="Search"><i data-icon="search"></i></button>
+    <button type="button" id="refresh" title="Refresh memory" aria-label="Refresh memory"><i data-icon="refresh"></i></button>
+  </header>
+  <div class="wrap">
+    <div class="heading">
+      <h1 tabindex="-1">Overview</h1>
+      <div class="actions">
+        <button type="button" id="archiveReview" hidden></button>
+        <button type="button" id="extra" hidden></button>
+        <button type="button" class="primary" id="create" disabled><i data-icon="plus"></i><span>Add decision</span></button>
+      </div>
     </div>
-    <div id="records" aria-live="polite">Loading local memory…</div>
-    <footer>
-      <span id="count"></span>
-      <button id="extra" hidden></button>
-      <button id="back" aria-label="Previous page"><i data-icon="left"></i></button>
-      <button id="next" aria-label="Next page"><i data-icon="right"></i></button>
-    </footer>
-  </section>
-  <div class="local">
-    <i data-icon="lock"></i>Stored locally on this device
-    <button id="settings">Project settings</button>
-    <button id="archiveReview" disabled>Archive suggestions</button>
-    <button id="storage">Storage &amp; backups</button>
+    <noscript>Enable JavaScript to access your local project memory.</noscript>
+    <p id="notice" role="alert"></p>
+    <section id="surface" aria-live="polite">Loading local memory…</section>
+    <section id="listing" aria-label="Records" hidden>
+      <div class="tools">
+        <label class="query"><i data-icon="search"></i><input type="search" id="search" aria-label="Search records" autocomplete="off"></label>
+        <select id="filter" aria-label="Filter records"></select>
+        <select id="sort" aria-label="Sort records">
+          <option value="priority">Priority</option><option value="new">Newest first</option>
+          <option value="old">Oldest first</option><option value="title">Title A to Z</option>
+        </select>
+      </div>
+      <div class="panel">
+        <div id="records" aria-live="polite"></div>
+        <footer><span id="count"></span>
+          <button type="button" id="back" aria-label="Previous page"><i data-icon="left"></i></button>
+          <button type="button" id="next" aria-label="Next page"><i data-icon="right"></i></button>
+        </footer>
+      </div>
+    </section>
   </div>
 </main>
-<dialog aria-labelledby="dialogTitle">
-  <div class="heading"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="heading"><h2 id="dialogTitle"></h2><button type="button" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
   <div id="detail"></div>
-  <form hidden>
+  <form id="edit" hidden>
     <label><span id="titleLabel">Title</span><input name="title" required maxlength="256"></label>
     <label><span id="bodyLabel">Decision</span><textarea name="body" rows="7" required maxlength="16384"></textarea></label>
     <div class="actions">
@@ -75,5 +90,10 @@
   </form>
   <p role="alert" id="message"></p>
 </dialog>
+<dialog id="confirm" aria-labelledby="question">
+  <h2 id="question"></h2><p id="explain"></p>
+  <div class="actions"><button type="button" id="keep">Cancel</button><button type="button" id="accept" class="primary"></button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
 </body>
 </html>
