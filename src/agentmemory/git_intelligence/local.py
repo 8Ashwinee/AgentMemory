@@ -3,10 +3,52 @@
 import hashlib
 import os
 import stat
+from collections import defaultdict, deque
 
-from .reader import MAX_FILE, MAX_TOTAL, Reader, ScanError, decode
+from .reader import MAX_FILE, MAX_FILES, MAX_TOTAL, Reader, ScanError, allowed, decode, in_scope
 from .scan import context
 from .source import analyze
+
+
+def staged_additions(reader, head, config, slots, remaining):
+    """Read only new index blobs. A later working copy edit must not replace staged evidence."""
+    raw = reader.git(
+        "diff-index",
+        "--cached",
+        "--no-renames",
+        "--ita-invisible-in-index",
+        "--diff-filter=A",
+        "--raw",
+        "--no-abbrev",
+        "-z",
+        head,
+        "--",
+    )
+    entries = iter(raw.split(b"\0"))
+    paths = defaultdict(deque)
+    ids = []
+    for meta, name in zip(entries, entries):
+        reader.check()
+        _, mode, _, oid, _ = meta.split()
+        path = decode(name)
+        if mode not in {b"100644", b"100755"} or not allowed(path):
+            reader.gaps.add("Excluded or unsafe paths")
+            continue
+        if not in_scope(path, config["prefix"], config["quick"]):
+            continue
+        if config["exclude"] and path.startswith(config["exclude"] + "/"):
+            continue
+        if len(ids) >= slots:
+            reader.gaps.add("File count limit")
+            break
+        key = oid.decode("ascii")
+        paths[key].append(path)
+        ids.append(key)
+
+    # Identical blobs can have different filenames and therefore different parsers.
+    for key, data in reader.blobs(ids, remaining=remaining):
+        path = paths[key].popleft()
+        yield dict(path=path, change="Staged addition", **analyze(path, data))
 
 
 def local_changes(memory, config):
@@ -58,6 +100,7 @@ def local_changes(memory, config):
             changed.append(dict(path=path, change="Missing"))
         except (OSError, RuntimeError, ValueError):
             reader.gaps.add("Unsafe or oversized local path")
+    changed.extend(staged_additions(reader, checkout.commit, config, MAX_FILES - len(tree), remaining))
     if context(memory)[0] != checkout:
         raise ScanError("Worktree changed.")
     return dict(state="Uncommitted", head=checkout.commit, items=changed, gaps=sorted(reader.gaps))
