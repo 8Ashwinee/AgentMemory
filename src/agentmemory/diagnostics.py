@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from ._mcp.launch import server_args
 from .embedding_model import SemanticSearchError, _load_encoder, model_directory
 from .project import ProjectResolutionError, resolve_git_project, run_git
 
@@ -92,7 +93,7 @@ async def _probe_mcp(worktree: Path, database: Path) -> tuple[str, set[str]]:
 
     parameters = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database)],
+        args=server_args(worktree, database),
         cwd=worktree,
     )
     # The SDK subprocess needs a real file descriptor even when CLI output is captured.

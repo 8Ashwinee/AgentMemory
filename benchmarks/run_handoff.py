@@ -40,7 +40,7 @@ def prepare_worktrees(root: Path) -> tuple[Path, Path]:
 def client_for(worktree: Path, database: Path) -> Client:
     return Client(StdioServerParameters(
         command=sys.executable,
-        args=["-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database)],
+        args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(database)],
         cwd=worktree,
     ), read_timeout_seconds=30)
 

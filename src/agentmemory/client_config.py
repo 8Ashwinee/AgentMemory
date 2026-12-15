@@ -38,23 +38,44 @@ def _read_config(path: Path) -> bytes | None:
         return None
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise SetupError("Duplicate JSON settings prevent a safe configuration update.")
+    return result
+
+
 def _server_config(
     client: ClientName, original: bytes | None, command: str, args: list[str],
 ) -> bytes | None:
     text = (original or b"").decode("utf-8")
     key = "mcp_servers" if client == "codex" else "mcpServers"
-    config = tomllib.loads(text) if client == "codex" else json.loads(text or "{}")
+    if client == "codex":
+        config = tomllib.loads(text)
+    else:
+        config = json.loads(text or "{}", object_pairs_hook=_unique_object)
     if not isinstance(config, dict) or not isinstance(config.get(key, {}), dict):
         raise SetupError("The client configuration does not contain an MCP server table.")
     servers = config.setdefault(key, {})
     if SERVER_NAME in servers:
         entry = servers[SERVER_NAME]
         if (
-            isinstance(entry, dict) and entry.get("command") == command and entry.get("args") == args
+            isinstance(entry, dict) and entry.get("command") == command
             and entry.get("enabled", True) is True and entry.get("type", "stdio") == "stdio"
             and "url" not in entry
         ):
-            return None
+            if entry.get("args") == args:
+                return None
+            if args[:3] == ["-I", "-m", "agentmemory.mcp_server"] and entry.get("args") == args[1:]:
+                entry["args"] = args
+                if client == "claude":
+                    return (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+                old = f"args = {json.dumps(args[1:], ensure_ascii=False)}"
+                new = f"args = {json.dumps(args, ensure_ascii=False)}"
+                if text.count(old) == 1:
+                    updated = text.replace(old, new)
+                    if tomllib.loads(updated) == config:
+                        return updated.encode("utf-8")
         raise SetupError("An AgentMemory registration already exists with different settings.")
 
     if client == "claude":

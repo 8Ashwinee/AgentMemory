@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -33,6 +34,7 @@ def read_servers(path: Path, client: str) -> dict:
 @pytest.mark.parametrize("client", ["codex", "claude"])
 def test_setup_registers_only_the_target_worktree_and_can_be_repeated(tmp_path, client):
     root = init_worktree(tmp_path / "target with spaces")
+    (root / "agentmemory.py").write_text("raise ImportError('project module')", encoding="utf-8")
     relative = CONFIG_PATHS[client]
     config = root / relative
     config.parent.mkdir(exist_ok=True)
@@ -60,7 +62,7 @@ def test_setup_registers_only_the_target_worktree_and_can_be_repeated(tmp_path, 
     registered = servers["agentmemory"]
     assert registered["command"] == sys.executable
     assert registered["args"] == [
-        "-m", "agentmemory.mcp_server", "--worktree", str(root), "--db", str(database),
+        "-I", "-m", "agentmemory.mcp_server", "--worktree", str(root), "--db", str(database),
     ]
     if client == "codex":
         assert config.read_text(encoding="utf-8").startswith(existing)
@@ -69,11 +71,55 @@ def test_setup_registers_only_the_target_worktree_and_can_be_repeated(tmp_path, 
     assert run_git(root, "check-ignore", "-q", "--", relative).returncode == 0
     assert not (other / relative).exists()
     assert not database.exists()
+    subprocess.run(
+        [registered["command"], *registered["args"], "--help"],
+        cwd=root, check=True, timeout=20, capture_output=True,
+    )
     before = config.read_bytes()
     again = runner.invoke(app, args)
     assert again.exit_code == 0, again.output
     assert "Verified existing registration" in again.output
     assert config.read_bytes() == before
+
+
+@pytest.mark.parametrize("client", ["codex", "claude"])
+@pytest.mark.parametrize("explicit_db", [True, False])
+def test_setup_upgrades_only_matching_legacy_args(tmp_path, monkeypatch, client, explicit_db):
+    root = init_worktree(tmp_path / "project")
+    config = root / CONFIG_PATHS[client]
+    config.parent.mkdir(exist_ok=True)
+    database = tmp_path / "memory.sqlite3"
+    legacy = ["-m", "agentmemory.mcp_server", "--worktree", str(root)]
+    if explicit_db:
+        legacy.extend(["--db", str(database)])
+    entry = {"command": sys.executable, "args": legacy}
+    if client == "codex":
+        original = (
+            f'# preserve\n[mcp_servers.agentmemory]\ncommand = {json.dumps(sys.executable)}\n'
+            f'args = {json.dumps(legacy, ensure_ascii=False)}\n'
+        )
+    else:
+        original = json.dumps({"mcpServers": {"agentmemory": entry}, "custom": True})
+    config.write_text(original, encoding="utf-8")
+    before = config.read_bytes()
+    monkeypatch.setattr(setup_cli, "installation_checks", lambda *args, **kwargs: [])
+    setup = ["setup", "--client", client, "--worktree", str(root)]
+    runner = CliRunner()
+    mismatch = runner.invoke(app, [*setup, "--db", str(tmp_path / "other.sqlite3")])
+    assert mismatch.exit_code == 1
+    assert config.read_bytes() == before
+    if explicit_db:
+        setup.extend(["--db", str(database)])
+    result = runner.invoke(app, setup)
+    assert result.exit_code == 0, result.output
+    assert read_servers(config, client)["agentmemory"] == {**entry, "args": ["-I", *legacy]}
+    if client == "codex":
+        assert config.read_bytes() == before.replace(b'args = [', b'args = ["-I", ')
+    else:
+        assert json.loads(config.read_bytes())["custom"] is True
+    updated = config.read_bytes()
+    assert runner.invoke(app, setup).exit_code == 0
+    assert config.read_bytes() == updated
 
 
 @pytest.mark.parametrize("client", ["codex", "claude"])

@@ -46,7 +46,7 @@ def test_mcp_context_budget_includes_envelope_and_preserves_review_and_checkpoin
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(tmp_path / "memory.sqlite3")],
+        args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(tmp_path / "memory.sqlite3")],
         cwd=tmp_path,
     )
 

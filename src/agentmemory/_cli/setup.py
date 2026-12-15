@@ -4,6 +4,7 @@ from pathlib import Path
 
 import typer
 
+from .._mcp.launch import server_args
 from ..client_config import SetupError, register_client, worktree_root
 from ..diagnostics import installation_checks
 from ..embedding_model import SemanticSearchError, download_model
@@ -31,9 +32,7 @@ def setup(
             download_model()
 
         report_checks(installation_checks(root, database, semantic=semantic, mcp=True))
-        arguments = ["-m", "agentmemory.mcp_server", "--worktree", str(root)]
-        if db is not None:
-            arguments += ["--db", str(database)]
+        arguments = server_args(root, database if db is not None else None)
         config, changed = register_client(client.value, root, sys.executable, arguments)
     except (SetupError, SemanticSearchError, OSError, RuntimeError, ValueError) as error:
         typer.echo(str(error), err=True)
