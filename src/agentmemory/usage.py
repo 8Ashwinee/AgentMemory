@@ -1,12 +1,12 @@
 """Content-free daily counters for local MCP response reports."""
 
-import hashlib
 import os
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from .preferences import preferences, scope_key
 from .project import GitProject, default_database_path
 
 
@@ -21,11 +21,6 @@ def usage_path() -> Path:
     return default_database_path().parent / "reports" / "usage.sqlite3"
 
 
-def scope_key(database: Path, project: GitProject | str) -> str:
-    identity = repr((os.path.normcase(str(database.resolve())), project))
-    return hashlib.sha256(identity.encode()).hexdigest()
-
-
 def record_call(scope: str, tool: str, sent: int, baseline: int | None) -> None:
     """Keep reporting failures independent of the caller's completed memory operation."""
     if tool not in TOOLS or os.environ.get("AGENTMEMORY_USAGE") == "0":
@@ -34,6 +29,8 @@ def record_call(scope: str, tool: str, sent: int, baseline: int | None) -> None:
     cutoff = today - timedelta(days=RETENTION_DAYS - 1)
     before = sent if baseline is None else baseline
     try:
+        if not preferences(scope).usage:
+            return
         path = usage_path()
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not path.exists():
@@ -57,7 +54,7 @@ def record_call(scope: str, tool: str, sent: int, baseline: int | None) -> None:
                     before_bytes = before_bytes + excluded.before_bytes,
                     sent_bytes = sent_bytes + excluded.sent_bytes
             """, (scope, today.isoformat(), tool, int(before > sent), before, sent))
-    except (OSError, sqlite3.Error):
+    except (OSError, sqlite3.Error, ValueError):
         return
 
 

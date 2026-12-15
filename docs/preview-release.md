@@ -1,5 +1,17 @@
 # Codex source preview release checklist
 
+## Local working-tree candidate
+
+The tag is `v0.1.0rc1` and the package version is `0.1.0rc1`. Follow the [release runbook](publishing.md) and [release notes](RELEASE_NOTES.md). The authoritative pair comes from one successful release validation run on the final main commit. Local rehearsal hashes identify only the local build.
+
+- [ ] Verify final committed sources and their package hashes on Windows, Linux and macOS.
+- [ ] Repeat an authenticated Codex handoff from the approved revision and review the support matrix.
+- [ ] Obtain explicit maintainer authorization before creating any tag or release.
+
+## Earlier preview checklist
+
+The following evidence belongs to earlier revisions and does not certify the current candidate.
+
 - [ ] Verify the Windows, Linux and macOS core CI jobs on the same candidate commit. [Candidate `3ea03f3` CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49477864578)
 - [ ] In an authenticated local Codex session, start in a temporary Git project with only the AgentMemory repository link. Record the Codex version, OS, tested AgentMemory revision and time to first handoff.
 - [x] Demonstrate a decision and checkpoint across fresh Codex processes and verify independent clone isolation. [Animated walkthrough](assets/codex-handoff.gif) · [Video](assets/codex-handoff.mp4)

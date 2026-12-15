@@ -1,4 +1,6 @@
 const paths = {
+  pulse: "M2 12h5l3-9 4 18 3-9h5",
+  plugin: "M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4",
   chart: "M4 4v16h17M9 15v-4M14 15V5M19 15V9",
   Errors: "M8 5h8v3H8zM6 12h12v4a6 6 0 0 1-12 0zM3 9l3 3m15-3-3 3M3 16h3m12 0h3M4 22l3-3m13 3-3-3M12 12v9",
   layers: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
@@ -47,6 +49,7 @@ const params = new URLSearchParams(filters);
 let view = views.includes(params.get("view")) ? params.get("view") : views[0];
 let page = Math.max(0, parseInt(params.get("page")) || 0);
 let groups = {};
+let preferences;
 let revision = 0;
 $("#search").value = params.get("q") || "";
 $("#sort").value = ["new", "old", "title", "priority"].includes(params.get("sort")) ? params.get("sort") : "priority";
@@ -81,14 +84,16 @@ function render() {
   priority.disabled = !["Decisions", "Conflicts"].includes(view);
   if (priority.disabled && $("#sort").value === "priority") $("#sort").value = "new";
   const sort = $("#sort").value;
-  const items = groups[view].filter(item => item.search.includes(query));
+  const terms = preferences.match === "all" ? query.split(/\s+/) : [query];
+  const items = groups[view].filter(item => terms.every(term => item.search.includes(term)));
   if (sort === "old") items.reverse();
   if (sort === "priority") items.sort((a,b) => b.priority - a.priority);
   if (sort === "title") items.sort((a,b) => a.title.localeCompare(b.title));
   page = Math.min(page, Math.max(0, Math.ceil(items.length / pageSize) - 1));
   const start = page * pageSize;
   const end = Math.min(start + pageSize, items.length);
-  const state = new URLSearchParams({view, sort, page, q: $("#search").value});
+  const state = new URLSearchParams({view, sort, page});
+  if (preferences.include_query) state.set("q", $("#search").value);
   history.replaceState(null, "", "#" + token + "?" + state);
   $("#back").disabled = page === 0;
   $("#next").disabled = end === items.length;
@@ -140,6 +145,8 @@ async function load() {
   groups = {};
   try {
     const data = await api("memory");
+    if (!preferences && !params.has("sort")) $("#sort").value = data.settings.sort;
+    preferences = data.settings;
     $("#project").textContent = data.project;
     const decisions = data.decisions.map(item => ({
       ...item, search: [item.title,item.body,item.key,item.value,item.commit,...item.files].join(" ").toLowerCase()
@@ -181,6 +188,7 @@ for (const name of views) {
   tab.prepend(icon(name));
   tab.onclick = () => {
     view = name;
+    if (preferences) $("#sort").value = preferences.sort;
     page = 0;
     $("#search").value = "";
     render();

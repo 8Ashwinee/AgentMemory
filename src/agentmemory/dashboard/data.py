@@ -1,67 +1,21 @@
 import json
-from collections import defaultdict
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
 from .._mcp.database import _read_database, _write_database
-from ..conflicts import active_positions
+from ..health.decisions import decisions as _decisions
 from ..database.store import find_git_project_id, register_git_project
-from ..error_memory import save_error, search_errors
-from ..evidence import current_checkout, review_reasons
+from ..error_memory import delete_error, save_error, search_errors, update_error
 from ..exporters import Format, export_lines, renderer
-from ..priority import priorities
-from ..retention import DEFAULT_DAYS, candidates
+from ..preferences import Preferences, preferences, scope_key
+from ..retention import candidates
 from ..project import GitProject, ProjectResolutionError, resolve_git_project
 from ..similarity import similar_decisions
 from ..storage import (
-    _CURRENT_REVISION, RevisionConflictError, add_decision, archive_decision, get_decision_evidence,
+    RevisionConflictError, add_decision, archive_decision,
     list_decision_revisions, unarchive_decision, update_decision,
 )
-
-
-def _decisions(connection, project, tables, directory):
-    archived = set()
-    if "decision_archives" in tables:
-        archived = {row[0] for row in connection.execute(
-            "SELECT decision_id FROM decision_archives WHERE project_id = ?", (project,)
-        )}
-    positions = dict(active_positions(connection, project))
-    scores = priorities(connection, project)
-    topics = defaultdict(set)
-    items = []
-    checkout = None
-    if "decision_evidence" in tables and connection.execute(
-        "SELECT 1 FROM decision_evidence WHERE project_id = ? AND revision_number = 0", (project,)
-    ).fetchone():
-        try:
-            checkout = current_checkout(directory)
-        except ProjectResolutionError:
-            pass
-    revision_sql = _CURRENT_REVISION if "decision_revisions" in tables else "1"
-    for decision_id, title, body, revision in connection.execute(
-        f"SELECT d.id, d.title, d.body, {revision_sql} FROM decisions AS d "
-        "WHERE d.project_id = ? ORDER BY d.id DESC", (project,)
-    ):
-        position = positions.get(decision_id)
-        evidence = get_decision_evidence(connection, project, decision_id)
-        reasons = []
-        if evidence and decision_id not in archived:
-            try:
-                reasons = review_reasons(checkout, evidence) if checkout else ["Checkout unavailable."]
-            except ProjectResolutionError:
-                reasons = ["Git evidence could not be verified."]
-        if position and not reasons:
-            topics[position.key].add(position.value)
-        items.append(dict(
-            priority=scores[decision_id],
-            id=str(decision_id), title=title, body=body, revision=revision, archived=decision_id in archived,
-            key=position.key if position else None, value=position.value if position else None,
-            commit=evidence.commit if evidence else None, reasons=reasons,
-            files=[path for path, _ in evidence.files] if evidence else [],
-        ))
-    for item in items:
-        item["conflict"] = not item["reasons"] and len(topics.get(item["key"], ())) > 1
-    return items
 
 
 def _resolve(connection, project, directory, fields):
@@ -106,10 +60,20 @@ class Dashboard:
         if isinstance(self.scope, GitProject) and resolve_git_project(self.directory) != self.scope:
             raise ProjectResolutionError("Git project changed.")
 
+    def settings(self):
+        self.check_binding()
+        return preferences(scope_key(self.database, self.scope))
+
     def read(self, history_id=None, *, similar_id=None):
         self.check_binding()
         name = self.scope if isinstance(self.scope, str) else Path(self.scope.common_dir).parent.name
         result = dict(project=name, decisions=[], sessions=[], errors=[])
+        if not history_id and not similar_id:
+            try:
+                settings = preferences(scope_key(self.database, self.scope))
+            except (OSError, sqlite3.Error, ValueError):
+                settings = Preferences(usage=False)
+            result["settings"] = settings.model_dump()
         with _read_database(self.database) as connection:
             if connection is None:
                 return [] if history_id or similar_id else result
@@ -130,20 +94,27 @@ class Dashboard:
             if project is not None and "decisions" in tables:
                 result["errors"] = search_errors(connection, project)
                 result["decisions"] = _decisions(connection, project, tables, self.directory)
-                ages = candidates(connection, project, DEFAULT_DAYS)
+                ages = candidates(connection, project, settings.archive_days)
                 for item in result["decisions"]:
                     item["archiveAge"] = ages.get(int(item["id"]))
                 if "session_checkpoints" in tables:
                     result["sessions"] = _sessions(connection, project)
         return result
 
-    def export(self, output_format: Format) -> dict:
+    def export(self, output_format: Format | None, *, custom=None) -> dict:
         active = [item for item in self.read()["decisions"] if not item["archived"]]
         records = [
             dict(id=int(item["id"]), title=item["title"], body=item["body"])
             for item in reversed(active) if not item["conflict"] and not item["reasons"]
         ]
-        content = "".join(export_lines(records, renderer(output_format, None)))
+        parts = []
+        size = 0
+        for line in export_lines(records, custom or renderer(output_format, None)):
+            size += len(line.encode("utf-8"))
+            if custom and size > 16 * 1024 * 1024:
+                raise ValueError("Use the CLI for large template exports.")
+            parts.append(line)
+        content = "".join(parts)
         return dict(content=content, count=len(records), skipped=len(active) - len(records))
 
     def related_errors(self, query: str, exclude_id: int | None = None):
@@ -170,7 +141,7 @@ class Dashboard:
                 raise ValueError
             if not title.strip() or not body.strip() or len(title) > 256 or len(body) > 16384:
                 raise ValueError
-        elif action not in ("archive", "restore", "resolve", "error"):
+        elif action not in ("archive", "restore", "resolve", "error", "error-update", "error-delete"):
             raise ValueError
         with _write_database(self.database, create_parent=self.create_parent) as connection:
             project = self.scope
@@ -180,6 +151,20 @@ class Dashboard:
                 return _resolve(connection, project, self.directory, fields)
             if action == "error":
                 return save_error(connection, project, fields["error"], fields["solution"])
+            if action in ("error-update", "error-delete"):
+                expected = fields["originalError"], fields["originalSolution"]
+                if not all(isinstance(value, str) for value in expected):
+                    raise ValueError
+                if action == "error-delete":
+                    if fields.get("confirm") is not True:
+                        raise ValueError
+                    delete_error(connection, project, fields["id"], expected=expected)
+                else:
+                    if not isinstance(fields["error"], str) or not isinstance(fields["solution"], str):
+                        raise ValueError
+                    update_error(connection, project, fields["id"], error=fields["error"],
+                                 solution=fields["solution"], expected=expected)
+                return fields["id"]
             if action == "add":
                 return str(add_decision(connection, project_id=project, title=title.strip(), body=body.strip()))
             if action == "update":

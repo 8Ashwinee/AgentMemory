@@ -1,0 +1,11 @@
+version = 2
+name = "long-decisions"
+type = "health-rule"
+description = "Spot long decision bodies."
+
+[rule]
+field = "body_length"
+operator = "gt"
+value = 1000
+severity = "info"
+message = "Consider a shorter rationale for agent handoffs."

@@ -32,12 +32,15 @@ from ._mcp.schemas import (
     ToolRequest as ToolRequest,
 )
 from ._mcp.sessions import register_session_tools
+from .dashboard.data import Dashboard
+from .dashboard.schedule import backup_worker
 from .project import ProjectResolutionError, default_database_path, resolve_git_project
 from .usage import record_call, scope_key
 
 
 class _MemoryServer(MCPServer):
     usage_scope: str
+    backup_scope: Dashboard
 
     async def call_tool(
         self, name: str, arguments: dict[str, Any], context: Context | None = None
@@ -59,7 +62,7 @@ class _MemoryServer(MCPServer):
         return result
 
 
-def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
+def build_server(worktree: Path, database: Path | None = None) -> _MemoryServer:
     worktree = worktree.resolve(strict=True)
     project = resolve_git_project(worktree)
     database_path = (database or default_database_path()).resolve()
@@ -72,6 +75,7 @@ def build_server(worktree: Path, database: Path | None = None) -> MCPServer:
     )
 
     server.usage_scope = scope_key(database_path, project)
+    server.backup_scope = Dashboard(worktree, project, database_path)
 
     def check_binding() -> None:
         try:
@@ -105,7 +109,8 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError, ProjectResolutionError) as error:
         print(f"AgentMemory MCP startup failed: {error}", file=sys.stderr)
         return 2
-    server.run(transport="stdio")
+    with backup_worker(server.backup_scope):
+        server.run(transport="stdio")
     return 0
 
 

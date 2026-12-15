@@ -10,6 +10,16 @@ Open **Storage & backups** below the record list. The usage table counts current
 
 The backup list is scoped to the original database path and project identity. Reopen the dashboard with those settings to restore even if the original file is missing. Files live under the user's AgentMemory data directory in `backups/<scope>/`. The panel shows the exact directory. Keep these plaintext snapshots private. They include historical content and persist after later edits or purges. Backups on the same disk are vulnerable to device loss.
 
+## Automatic project backups
+
+Open **Storage & backups → Automatic backups**. Select **Hourly**, **Daily** or **Weekly** and choose **Save schedule**. Scheduling starts off. The first save attempts a snapshot immediately. Select **Off** and save to stop future runs and keep existing copies.
+
+The interval is 1, 24 or 168 elapsed hours after the last successful automatic copy. Manual copies leave the schedule unchanged. Reopen the panel to see the most recent success, next attempt and any failure. Empty projects and failed snapshots retry after five minutes. A failed copy never triggers rotation.
+
+The dashboard server and MCP stdio server check at startup and every minute while running. Restart older servers after upgrading. When both are stopped, one overdue backup runs on the next launch. No operating-system task is installed. Named projects opened with `--project` need their dashboard server running since MCP uses Git identity.
+
+The local `schedule.db` in the project backup directory coordinates concurrent processes. The schedule belongs to the original project and database path. A restored copy starts with scheduling off. Only the latest seven successful managed snapshots are retained under normal operation. Manual backups and restored copies are excluded from rotation. If rotation fails, check directory permissions. Cleanup retries after the next successful snapshot.
+
 ## All projects from the CLI
 
 Use `backup` to take a snapshot of the entire shared SQLite database.

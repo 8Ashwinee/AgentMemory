@@ -6,12 +6,15 @@ from ._cli.dashboard import dashboard
 from ._cli.decisions import add, get, history, update
 from ._cli.doctor import doctor
 from ._cli.export import export
+from ._cli.health import health
 from ._cli.lifecycle import archive, purge, unarchive
-from ._cli.recall import error_add, error_search, similar
+from ._cli.plugins import plugin
+from ._cli.recall import error_add, error_delete, error_search, error_update, similar
 from ._cli.search import conflicts, search, semantic_setup
 from ._cli.setup import setup
 
 app = typer.Typer()
+app.add_typer(plugin, name="plugin")
 
 
 @app.callback()
@@ -22,6 +25,6 @@ def main() -> None:
 for command in (
     add, get, update, history, archive, unarchive, purge,
     backup, restore, conflicts, semantic_setup, search, doctor, setup, dashboard,
-    error_add, error_search, similar, export, cleanup,
+    error_add, error_search, error_update, error_delete, similar, export, cleanup, health,
 ):
     app.command()(command)

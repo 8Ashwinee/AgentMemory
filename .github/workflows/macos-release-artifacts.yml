@@ -43,7 +43,7 @@ jobs:
           cd "$source_dir"
           uv lock --check --python "$PYTHON_VERSION"
           uv build --no-sources --python "$PYTHON_VERSION" --out-dir "$artifact_dir"
-      - name: Verify clean installs, CLI, and MCP
+      - name: Verify clean installs, health, plugins, dashboard assets, CLI and MCP
         shell: bash
         run: |
           shopt -s nullglob

@@ -43,6 +43,11 @@ def copy_project(source: sqlite3.Connection, project: str, destination: Path) ->
                     )
                     placeholders = ", ".join("?" for _ in columns)
                     target.executemany(f"INSERT INTO {table} VALUES ({placeholders})", rows)
+                if "error_id_floor" in tables:
+                    target.executemany(
+                        "INSERT INTO error_id_floor VALUES (?, ?)",
+                        source.execute("SELECT singleton, last_deleted_id FROM error_id_floor"),
+                    )
                 if "decision_id_floor" in tables:
                     target.executemany(
                         "INSERT INTO decision_id_floor VALUES (?, ?)",

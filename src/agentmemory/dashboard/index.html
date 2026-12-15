@@ -11,6 +11,9 @@
   <script defer src="recall.js"></script>
   <script defer src="backups.js"></script>
   <script defer src="usage.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="health.js"></script>
+  <script defer src="plugins.js"></script>
 </head>
 <body>
 <header>
@@ -25,7 +28,11 @@
 <main class="wrap">
   <div class="heading">
     <h1>Project memory</h1>
-    <button class="primary" id="create"><i data-icon="plus"></i><span>Add decision</span></button>
+    <div class="actions projectTools">
+      <button id="health"><i data-icon="pulse"></i>Memory health</button>
+      <button id="plugins"><i data-icon="plugin"></i>Plugins</button>
+      <button class="primary" id="create"><i data-icon="plus"></i><span>Add decision</span></button>
+    </div>
   </div>
   <noscript>Enable JavaScript to access your local project memory.</noscript>
   <section id="stats" aria-label="Memory totals"></section>
@@ -50,6 +57,7 @@
   </section>
   <div class="local">
     <i data-icon="lock"></i>Stored locally on this device
+    <button id="settings">Project settings</button>
     <button id="archiveReview" disabled>Archive suggestions</button>
     <button id="storage">Storage &amp; backups</button>
   </div>

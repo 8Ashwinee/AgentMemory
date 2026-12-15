@@ -7,6 +7,10 @@ import unicodedata
 from .secret_filter import reject_secrets
 
 
+class ErrorConflict(ValueError):
+    """An edit would overwrite another change or duplicate an existing pair."""
+
+
 def initialize_errors(connection: sqlite3.Connection) -> None:
     connection.execute("""
         CREATE TABLE IF NOT EXISTS error_memory (
@@ -17,24 +21,86 @@ def initialize_errors(connection: sqlite3.Connection) -> None:
             UNIQUE(project_id, error, solution)
         )
     """)
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS error_id_floor (
+            singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+            last_deleted_id INTEGER NOT NULL
+        )
+    """)
 
 
-def save_error(connection: sqlite3.Connection, project: str, error: str, solution: str) -> int:
+def _validate(project: str, error: str, solution: str) -> tuple[str, str]:
     if not isinstance(error, str) or not isinstance(solution, str):
         raise ValueError("Provide error and solution text.")
     error, solution = error.strip(), solution.strip()
     if not 0 < len(error) <= 1024 or not 0 < len(solution) <= 4096:
         raise ValueError("Provide an error (1–1024 characters) and a solution (1–4096 characters).")
     reject_secrets(project, error, solution)
+    return error, solution
+
+
+def save_error(connection: sqlite3.Connection, project: str, error: str, solution: str) -> int:
+    error, solution = _validate(project, error, solution)
     initialize_errors(connection)
     values = (project, error, solution)
     connection.execute(
-        "INSERT INTO error_memory(project_id, error, solution) VALUES (?, ?, ?) "
-        "ON CONFLICT(project_id, error, solution) DO NOTHING", values
+        """
+        INSERT INTO error_memory(id, project_id, error, solution)
+        VALUES (MAX(COALESCE((SELECT MAX(id) FROM error_memory), 0),
+                    COALESCE((SELECT last_deleted_id FROM error_id_floor), 0)) + 1, ?, ?, ?)
+        ON CONFLICT(project_id, error, solution) DO NOTHING
+        """, values
     )
     return connection.execute(
         "SELECT id FROM error_memory WHERE project_id = ? AND error = ? AND solution = ?", values
     ).fetchone()[0]
+
+
+def _current(connection, project, record_id, expected):
+    if type(record_id) is not int or not 1 <= record_id < 2**63:
+        raise ValueError("Invalid error ID.")
+    if not connection.in_transaction:
+        connection.execute("BEGIN IMMEDIATE")
+    initialize_errors(connection)
+    row = connection.execute(
+        "SELECT error, solution FROM error_memory WHERE project_id = ? AND id = ?", (project, record_id)
+    ).fetchone()
+    if row is None:
+        raise LookupError("Error not found.")
+    if expected is not None and tuple(row) != expected:
+        raise ErrorConflict("This error changed. Refresh and review it before trying again.")
+    return row
+
+
+def update_error(
+    connection: sqlite3.Connection, project: str, record_id: int, *,
+    error: str | None = None, solution: str | None = None, expected: tuple[str, str] | None = None,
+) -> None:
+    if error is None and solution is None:
+        raise ValueError("Provide an error message or solution.")
+    message, remedy = _current(connection, project, record_id, expected)
+    values = _validate(project, message if error is None else error, remedy if solution is None else solution)
+    try:
+        connection.execute(
+            "UPDATE error_memory SET error = ?, solution = ? WHERE project_id = ? AND id = ?",
+            (*values, project, record_id),
+        )
+    except sqlite3.IntegrityError as exc:
+        if exc.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+            raise
+        raise ErrorConflict("This error and solution already exist.") from exc
+
+
+def delete_error(
+    connection: sqlite3.Connection, project: str, record_id: int, *,
+    expected: tuple[str, str] | None = None,
+) -> None:
+    _current(connection, project, record_id, expected)
+    connection.execute("""
+        INSERT INTO error_id_floor VALUES (1, ?)
+        ON CONFLICT(singleton) DO UPDATE SET last_deleted_id = MAX(last_deleted_id, excluded.last_deleted_id)
+    """, (record_id,))
+    connection.execute("DELETE FROM error_memory WHERE project_id = ? AND id = ?", (project, record_id))
 
 
 def _signature(message: str) -> tuple[set[str], set[str]]:
