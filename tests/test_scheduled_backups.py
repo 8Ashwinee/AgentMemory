@@ -8,7 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
-from threading import Thread
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
 
 import pytest
 from mcp import Client, StdioServerParameters
@@ -18,6 +19,7 @@ from agentmemory.dashboard.backups import restore_snapshot, storage_info
 from agentmemory.dashboard.data import Dashboard
 from agentmemory.dashboard.server import LocalServer
 from agentmemory.project import resolve_git_project
+from agentmemory.usage import usage_path, usage_report
 
 
 @pytest.fixture
@@ -125,20 +127,54 @@ def test_empty_retry_and_rotation_preserve_manual_and_restored_files(memory, mon
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
 
 
+def test_worker_recovers_from_transient_policy_lock(memory, monkeypatch, caplog):
+    memory.write("add", dict(title="Original", body="Local"))
+    schedule.configure(memory, 1)
+    run_due = schedule.run_due
+    saved = Event()
+    attempts = []
+
+    def check(scope):
+        attempts.append(scope)
+        if len(attempts) == 1:
+            raise sqlite3.OperationalError("private database details")
+        if run_due(scope):
+            saved.set()
+
+    monkeypatch.setattr(schedule, "run_due", check)
+    with schedule.backup_worker(memory):
+        assert saved.wait(10)
+    assert len(attempts) == 2
+    assert len(storage_info(memory)["backups"]) == 1
+    assert "private database details" not in caplog.text
+
+
+@pytest.fixture
+def isolated_home(monkeypatch):
+    # Keep SQLite staging and journal paths short even on Windows runners.
+    with TemporaryDirectory(prefix="am-") as directory:
+        root = Path(directory).resolve()
+        env = {key: str(root) for key in ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME")}
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        yield root, env
+
+
 @pytest.mark.skipif(not shutil.which("git"), reason="Git required")
-def test_stdio_startup_recovers_overdue_schedule(tmp_path, monkeypatch):
-    for name in ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME"):
-        monkeypatch.setenv(name, str(tmp_path))
-    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    memory = Dashboard(tmp_path, resolve_git_project(tmp_path), tmp_path / "shared.db")
+def test_stdio_startup_recovers_overdue_schedule(isolated_home):
+    root, env = isolated_home
+    worktree = root / "project"
+    subprocess.run(["git", "init", "--quiet", str(worktree)], check=True)
+    memory = Dashboard(worktree, resolve_git_project(worktree), root / "shared.db")
     memory.write("add", dict(title="Original", body="Local"))
     schedule.configure(memory, 168)
 
     async def exercise():
         params = StdioServerParameters(
             command=sys.executable,
-            args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(tmp_path), "--db", str(memory.database)],
-            env={key: str(tmp_path) for key in ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME")},
+            args=["-I", "-m", "agentmemory.mcp_server", "--worktree", str(worktree), "--db", str(memory.database)],
+            cwd=worktree,
+            env=env,
         )
         async with Client(params, read_timeout_seconds=15) as client:
             await client.list_tools()
@@ -151,7 +187,14 @@ def test_stdio_startup_recovers_overdue_schedule(tmp_path, monkeypatch):
                 if policy["state"] == "saved" and policy["last"]:
                     return
                 if policy["state"] != "ready" or loop.time() >= deadline:
-                    pytest.fail(f"MCP did not save the due backup: {policy}")
+                    # Probe the running process only on failure. No user data is logged.
+                    result = await client.call_tool("memory_search", {"request": {"query": "Original"}})
+                    found = bool((result.structured_content or {}).get("decisions"))
+                    shared_scope = bool(usage_report(memory.database, memory.scope)["rows"])
+                    pytest.fail(
+                        f"MCP did not save the due backup: {policy}, decision_visible={found}, "
+                        f"usage_db_visible={usage_path().is_file()}, shared_scope={shared_scope}"
+                    )
                 await asyncio.sleep(0.25)
 
     asyncio.run(exercise())
