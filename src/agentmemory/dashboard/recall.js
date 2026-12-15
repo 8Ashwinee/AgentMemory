@@ -1,3 +1,29 @@
+function originalError(item) {
+  return {id: item.id, originalError: item.error, originalSolution: item.solution};
+}
+
+function errorActions(item) {
+  const actions = element("div", "", "actions");
+  const edit = element("button", "Edit error", "primary");
+  edit.onclick = () => showForm(item, true);
+  const remove = element("button", "Delete error");
+  remove.onclick = () => {
+    openPanel("Delete error #" + item.id + "?", false);
+    section("Error message", item.error);
+    section("Solution", item.solution);
+    detail.append(element("p", "This permanently removes both from this project. You cannot undo this action."));
+    const cancel = element("button", "Cancel");
+    cancel.onclick = () => inspect(item);
+    const confirm = element("button", "Delete permanently", "review");
+    confirm.onclick = () => save("error-delete", {...originalError(item), confirm: true}, confirm);
+    actions.replaceChildren(cancel, confirm);
+    detail.append(actions);
+    cancel.focus();
+  };
+  actions.append(edit, remove);
+  detail.append(actions);
+}
+
 $("#extra").onclick = () => {
   if (view === "Errors") {
     openPanel("Find similar errors", false);
@@ -28,6 +54,7 @@ $("#extra").onclick = () => {
     actions.append(button);
   }
   detail.append(actions);
+  addExportPlugins(actions);
 };
 
 async function relatedErrors(query, excludeId) {
@@ -49,17 +76,17 @@ async function relatedErrors(query, excludeId) {
   }
 }
 
-async function download(format, actions) {
+async function download(format, actions, plugin = null) {
   const message = $("#message");
   message.textContent = "Preparing download…";
   for (const button of actions.children) button.disabled = true;
   try {
-    const data = await api("export/" + format);
+    const data = plugin ? await api("plugins", {action: "export", name: plugin}) : await api("export/" + format);
     if (!actions.isConnected || !dialog.open) return;
     if (data.count) {
       const link = element("a");
       link.href = URL.createObjectURL(new Blob([data.content], {type: "text/plain;charset=utf-8"}));
-      link.download = format === "markdown" ? "decisions.md" : "decisions.jsonl";
+      link.download = plugin ? plugin + ".txt" : format === "markdown" ? "decisions.md" : "decisions.jsonl";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     }

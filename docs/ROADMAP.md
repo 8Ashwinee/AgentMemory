@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current preview milestone
+
+The local candidate includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. The remaining release gates are tracked in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
+
 Planning baseline 2026-12-11. Delivery and performance targets are proposals. The core has a zero mandatory infrastructure budget.
 
 ## Phase 0 — Research and Design

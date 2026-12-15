@@ -5,18 +5,20 @@ import typer
 
 from .._mcp.database import _read_database, _write_database
 from ..database.store import register_git_project
-from ..error_memory import save_error, search_errors
+from ..error_memory import delete_error, save_error, search_errors, update_error
 from ..project import GitProject, default_database_path
 from ..similarity import similar_decisions
 from .context import DatabaseOption, ProjectOption, _existing_project_id, _project_scope
 
 
 @contextmanager
-def _memory(db, project, *, write=False):
+def _memory(db, project, *, write=False, existing=False):
     database = (db or default_database_path()).resolve()
     scope = _project_scope(project)
     try:
         if write:
+            if existing and not database.is_file():
+                raise LookupError("Project memory not found.")
             with _write_database(database, create_parent=db is None) as connection:
                 project_id = register_git_project(connection, scope) if isinstance(scope, GitProject) else scope
                 yield connection, project_id
@@ -41,6 +43,33 @@ def error_add(
     with _memory(db, project, write=True) as (connection, project_id):
         record = save_error(connection, project_id, error, solution)
     typer.echo(f"Saved error {record}")
+
+
+def error_update(
+    record_id: int = typer.Option(..., "--id", min=1, max=2**63 - 1),
+    error: str | None = typer.Option(None), solution: str | None = typer.Option(None),
+    db: DatabaseOption = None, project: ProjectOption = None,
+):
+    """Change the message, solution or both for an existing error."""
+    if error is None and solution is None:
+        raise typer.BadParameter("Provide --error or --solution.")
+    with _memory(db, project, write=True, existing=True) as (connection, project_id):
+        update_error(connection, project_id, record_id, error=error, solution=solution)
+    typer.echo(f"Updated error {record_id}")
+
+
+def error_delete(
+    record_id: int = typer.Option(..., "--id", min=1, max=2**63 - 1),
+    yes: bool = typer.Option(False, "--yes", help="Confirm permanent deletion."),
+    db: DatabaseOption = None, project: ProjectOption = None,
+):
+    """Permanently delete an error and its solution."""
+    if not yes:
+        typer.echo("Permanent deletion requires --yes.", err=True)
+        raise typer.Exit(2)
+    with _memory(db, project, write=True, existing=True) as (connection, project_id):
+        delete_error(connection, project_id, record_id)
+    typer.echo(f"Deleted error {record_id}")
 
 
 def error_search(

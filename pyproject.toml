@@ -1,8 +1,17 @@
 [project]
 name = "agentmemory-local"
-version = "0.1.0"
-description = "Local project memory for coding agents."
-readme = "README.md"
+version = "0.1.0rc1"
+description = "Local SQLite project memory, Git-aware decisions and MCP session handoffs for coding agents."
+readme = "docs/PYPI.md"
+keywords = ["mcp", "coding-agents", "sqlite", "project-memory", "codex"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,6 +22,9 @@ dependencies = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/emirhannavdar/AgentMemory"
+Documentation = "https://github.com/emirhannavdar/AgentMemory/tree/main/docs"
+Changelog = "https://github.com/emirhannavdar/AgentMemory/blob/main/CHANGELOG.md"
 Repository = "https://github.com/emirhannavdar/AgentMemory"
 Issues = "https://github.com/emirhannavdar/AgentMemory/issues"
 
@@ -40,6 +52,10 @@ include = [
     "/tests",
     "/scripts",
     "/benchmarks",
+    "/examples",
+    "/CHANGELOG.md",
+    "/SECURITY.md",
+    "/CODE_OF_CONDUCT.md",
     "/docs",
     "/AGENTS.md",
     "/CLAUDE.md",

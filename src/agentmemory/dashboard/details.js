@@ -1,7 +1,8 @@
 function reviewArchive(items) {
   openPanel("Archive suggestions", false);
   section(items.length ? "Review before archiving" : "No decisions to review",
-    "These decisions went at least 90 days without a save, edit or restore. We skip decisions with unknown dates, keys, Git evidence or checkpoint links.");
+    "Minimum days since the last save, edit or restore — " + preferences.archive_days +
+    ". We skip decisions with unknown dates, keys, Git evidence or checkpoint links.");
   for (const item of items.sort((a, b) => b.archiveAge - a.archiveAge)) {
     const link = element("button", item.archiveAge + " days — " + item.title, "related");
     link.onclick = () => inspect(item);
@@ -28,6 +29,7 @@ async function inspect(item) {
   const current = revision;
   if (item.solution) {
     section("Solution", item.solution);
+    errorActions(item);
     relatedErrors(item.error, item.id);
     return;
   }
@@ -81,15 +83,16 @@ async function save(action, fields, button) {
     await api(action, fields);
     if (current !== revision) return;
     dialog.close();
-    if (action === "update") {
+    if (action === "update" || action === "error-update") {
       await load();
-      const saved = groups.Decisions?.find(item => item.id === fields.id);
+      const items = action === "update" ? groups.Decisions : groups.Errors;
+      const saved = items?.find(item => item.id === fields.id);
       if (saved && current === revision) inspect(saved);
       return;
     }
     if (action === "add" || action === "restore") view = "Decisions";
     $("#search").value = "";
-    $("#sort").value = action === "resolve" ? "priority" : "new";
+    $("#sort").value = action === "resolve" ? "priority" : preferences.sort;
     page = 0;
     await load();
   } catch (error) {
@@ -100,8 +103,13 @@ async function save(action, fields, button) {
 }
 
 function showForm(item, error = false) {
-  openPanel(error ? "Add error" : item ? "Edit decision" : "Add decision", true);
-  const title = form.elements.namedItem("title");
+  const kind = error ? "error" : "decision";
+  openPanel((item ? "Edit " : "Add ") + kind, true);
+  const title = element(error ? "textarea" : "input");
+  title.name = "title";
+  title.required = true;
+  if (error) title.rows = 3;
+  form.elements.namedItem("title").replaceWith(title);
   const body = form.elements.namedItem("body");
   const submit = form.querySelector("button[type=submit]");
   $("#titleLabel").textContent = error ? "Error message" : "Title";
@@ -112,13 +120,19 @@ function showForm(item, error = false) {
   body.value = item?.body ?? "";
   const originalTitle = title.value;
   const originalBody = body.value;
-  submit.textContent = error ? "Save error" : item ? "Save changes" : "Save decision";
-  if (item) section("Revision " + item.revision, "Saving keeps the previous version in history.");
+  submit.textContent = item ? "Save changes" : "Save " + kind;
+  if (item && !error) section("Revision " + item.revision, "Saving keeps the previous version in history.");
   $("#cancel").onclick = () => item ? inspect(item) : dialog.close();
   form.onsubmit = event => {
     event.preventDefault();
     if (submit.disabled) return;
-    if (error) return save("error", {error: title.value, solution: body.value}, submit);
+    if (error) {
+      const pair = {error: title.value, solution: body.value};
+      if (!item) return save("error", pair, submit);
+      if (title.value === originalTitle) pair.error = item.error;
+      if (body.value === originalBody) pair.solution = item.solution;
+      return save("error-update", {...originalError(item), ...pair}, submit);
+    }
     const fields = {title: title.value, body: body.value};
     if (item) {
       if (title.value === originalTitle && body.value === originalBody) return inspect(item);

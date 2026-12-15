@@ -14,6 +14,8 @@ Keep the AgentMemory source checkout if any other worktree uses it. After removi
 
 ## Keep or remove local data
 
+The local AgentMemory data folder also contains project preferences (`preferences.sqlite3`), imported TOML files (`plugins.sqlite3`), usage counters (`reports/usage.sqlite3`) and project snapshots with schedules under `backups/`. These can be shared across projects. Stop the dashboard and MCP clients before managing them.
+
 When you remove an MCP entry or the installation environment, your SQLite memory and any model files stay in place. Use `agentmemory doctor` before uninstalling to identify the active database path. Note any explicit `--db` setting, since each worktree may be configured with a different path.
 
 If you want to remove the database too, back it up first if you plan to retain the records. Close all clients using it and verify that the selected database is the one you want to remove. A shared database can contain multiple projects. Its SQLite companion files, if present, and separately stored backups are part of the data you may need to manage. Use [decision purge](decision-revisions.md#permanently-delete-a-decision) when you want to remove a single decision and retain the database. [Backup and restore](database-backup.md)

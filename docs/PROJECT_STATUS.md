@@ -4,6 +4,16 @@ Updated **2026-12-15**. Current development **Phase 3 — Intelligent and Reliab
 
 ## Completed
 
+- Prepared the 0.1.0rc1 distribution and manual [release pipeline](publishing.md). The local Windows Codex handoff used the recorded checkpoint ID and recovered a decision, solution and next action in a fresh authenticated session. An ID-free resume was rejected. Hosted checks, a final repository-link installation and index uploads require the maintainer's release steps. Claude Code and Cursor require login for live validation.
+
+- Added shared read-only memory health checks, CLI JSON, dashboard review links, local version 2 plugin management and three example plugins. [Health benchmark](memory-health.md) and [plugin guide](plugins.md).
+
+- Added project settings for archive suggestions, opt-in startup archiving, dashboard filtering and sorting, query privacy, local MCP counters and the existing backup schedule. Preferences use optimistic concurrency checks. A missing or unreadable policy never triggers automatic archiving on its own.
+
+- Added [automatic project backups](database-backup.md#automatic-project-backups) with persisted opt-in intervals, shared dashboard and MCP scheduling, retry and seven-copy retention. Tested concurrent checks, missed runs, recovery, project isolation and manual backup preservation.
+
+- Added project-scoped Error Memory edits and confirmed permanent deletion in the dashboard and CLI. Dashboard writes check the original pair. Project backups retain the highest deleted error ID to prevent reuse. MCP tools continue to support recording and search.
+
 - Added [archive suggestions](../README.md#review-old-decisions), a read-only cleanup preview and opt-in transactional archiving. Project snapshots preserve the last write time. No age is inferred for older records. Tested rollback, project isolation, checkpoint protection and the dashboard review flow.
 
 - Inspected the Desktop AgentMemory repository, root README, MIT LICENSE and baseline Git status. At start, main tracked origin/main. Existing untracked .idea/ content was outside the documentation scope.
@@ -104,6 +114,6 @@ Closest competitors may match usability and quality. Explicit capture may be ski
 
 ## Next recommended actions
 
-Add error editing and deletion, then scheduled local backups with recovery tests.
+Verify hosted CI and repeat the live Codex handoff on the final published revision. Keep the local working-tree candidate separate from earlier package evidence.
 
 Repeat the authenticated, repository-link Codex handoff from a clean installation before publishing the source preview. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.

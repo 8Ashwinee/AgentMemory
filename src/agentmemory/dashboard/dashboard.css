@@ -142,6 +142,15 @@ dialog label, dialog input, textarea { display: block; width: 100%; margin: 8px 
 dialog p { white-space: pre-wrap; margin: 8px 0 20px; }
 dialog h3 { font-size: 15px; color: var(--muted); margin-top: 24px; }
 #message { color: var(--warn); }
+dialog input[hidden] { display: none; }
+.settingsGroup { border-bottom: 1px solid var(--line); padding: 16px 0; }
+.settingsGroup h3 { margin: 0 0 12px; }
+.settingsGroup label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0; }
+.settingsGroup input { width: 104px; margin: 0; }
+.settingsGroup input[type=checkbox] { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.settingsGroup p { margin-bottom: 0; }
+.settingsGroup select { max-width: 58%; }
+.settingsGroup .backup { border: 0; padding: 0; }
 #suggestions { margin-top: 20px; }
 #suggestions summary { cursor: pointer; padding-block: 12px; overflow-wrap: anywhere; }
 #suggestions details { border-bottom: 1px solid var(--line); }
@@ -149,6 +158,29 @@ dialog button { margin-top: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 #close { flex: none; margin: 0; }
 .related { width: 100%; text-align: left; justify-content: flex-start; overflow-wrap: anywhere; }
+.projectTools { justify-content: flex-end; }
+.healthSummary, .checkRow summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.healthSummary { margin: 20px 0; padding: 16px; border-radius: 12px; background: var(--soft); }
+.healthSummary strong { font-size: 20px; }
+.healthSummary button { margin: 0; }
+.checkRow { border-bottom: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+.checkRow summary { cursor: pointer; font-weight: 600; min-height: 40px; }
+.checkRow summary::before { content: "+"; color: var(--accent); }
+.checkRow[open] summary::before { content: "−"; }
+.checkRow summary span:first-child { margin-right: auto; }
+.checkRow .status { flex: none; }
+.checkRow .healthy { background: var(--success); color: var(--good); }
+.checkRow .warning, .checkRow .critical, .healthSummary.critical { background: var(--warning); color: var(--warn); }
+.checkRow .info, .checkRow .unknown { background: var(--paper); color: var(--muted); }
+.finding + .finding { margin-top: 12px; border-top: 1px solid var(--line); }
+.pluginText { white-space: pre-wrap; background: var(--paper); padding: 12px; border-radius: 8px; }
+.actions button { overflow-wrap: anywhere; }
+@media(max-width: 760px) {
+  main > .heading { flex-wrap: wrap; gap: 12px; }
+  .projectTools { width: 100%; justify-content: flex-start; gap: 8px; }
+  .projectTools button { padding: 8px; font-size: 14px; }
+  .projectTools svg { display: none; }
+}
 @media(max-width: 900px) {
   #usage svg { display: none; }
   #usage { padding: 0 4px; }

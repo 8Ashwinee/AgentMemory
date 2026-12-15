@@ -1,3 +1,4 @@
+import sqlite3
 from pathlib import Path
 
 import typer
@@ -6,19 +7,25 @@ from ..exporters import Format, renderer, write_export
 from ..secret_filter import SecretDetectedError
 from ..storage import decision_search_match, list_search_documents
 from .context import DatabaseOption, ProjectOption, _read_checkout, decision_review
+from .plugins import project_key
+from ..plugins.registry import export_renderer
 from .recall import _memory
 
 
 def export(
     output: Path = typer.Option(..., "--output", help="New local file to create."),
     output_format: Format | None = typer.Option(None, "--format", help="Built-in format. Defaults to Markdown."),
-    plugin: Path | None = typer.Option(None, "--plugin", help="Local version 1 TOML export template."),
+    plugin: Path | None = typer.Option(None, "--plugin", help="Local TOML export template."),
+    installed: str | None = typer.Option(None, "--installed", help="Enabled project export plugin."),
     db: DatabaseOption = None,
     project: ProjectOption = None,
 ):
     """Export current project decisions, omitting archived records and those needing review."""
     try:
-        render = renderer(output_format, plugin)
+        if installed is not None and (plugin is not None or output_format is not None):
+            raise ValueError("Choose one of --format, --plugin or --installed.")
+        render = (export_renderer(project_key(db, project), installed)
+                  if installed is not None else renderer(output_format, plugin))
         with _memory(db, project) as (connection, project_id):
             documents = list_search_documents(connection, project_id, archived=False)
             matches = [
@@ -39,7 +46,7 @@ def export(
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(2) from error
-    except OSError:
+    except (OSError, sqlite3.Error):
         typer.echo("Could not read the plugin or write the export.", err=True)
         raise typer.Exit(1) from None
     typer.echo(f"Exported {count} decisions. Skipped {len(documents) - count} needing review.")

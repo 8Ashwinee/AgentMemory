@@ -63,7 +63,7 @@ def register_session_tools(
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def session_resume(request: ResumeRequest) -> ResumeResult:
-        """Resume the latest or a specific checkpoint within a byte budget."""
+        """Supply exactly one ID. Use session_id for its latest checkpoint or checkpoint_id for a specific one."""
         check_binding()
         if (request.session_id is None) == (request.checkpoint_id is None):
             raise ToolError("Provide exactly one of session_id or checkpoint_id.")

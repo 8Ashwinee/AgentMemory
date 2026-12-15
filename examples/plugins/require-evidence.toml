@@ -1,0 +1,11 @@
+version = 2
+name = "require-evidence"
+type = "health-rule"
+description = "Find decisions without Git evidence."
+
+[rule]
+field = "has_evidence"
+operator = "equals"
+value = false
+severity = "warning"
+message = "Review this decision and attach supporting files."

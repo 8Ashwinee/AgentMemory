@@ -1,5 +1,15 @@
 # Contributing to AgentMemory
 
+Please follow the [code of conduct](CODE_OF_CONDUCT.md). Report sensitive issues through the [security policy](SECURITY.md).
+
+## First contributions
+
+- Add a synthetic [plugin example](docs/plugins.md) with both matching and nonmatching records.
+- Extend the [health benchmark](docs/memory-health.md) with a multilingual fixture and known similar pairs.
+- Test keyboard navigation in the dashboard and document reproducible accessibility issues.
+
+## Development
+
 Use Git, uv and Python 3.12. Install the locked dependencies from a source checkout.
 
 ```text

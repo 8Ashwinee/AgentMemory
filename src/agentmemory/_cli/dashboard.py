@@ -1,3 +1,4 @@
+import sqlite3
 import webbrowser
 from pathlib import Path
 
@@ -5,6 +6,7 @@ import typer
 
 from ..dashboard.data import Dashboard
 from ..dashboard.server import LocalServer
+from ..dashboard.schedule import backup_worker
 from ..project import default_database_path
 from .cleanup import run_cleanup
 from .context import DatabaseOption, ProjectOption, _project_scope
@@ -28,7 +30,14 @@ def dashboard(
     except OSError as error:
         typer.echo(f"Could not start the dashboard: {error}", err=True)
         raise typer.Exit(1) from error
-    with server:
+    with server, backup_worker(memory):
+        if auto_archive_days is None:
+            try:
+                saved = memory.settings()
+                if saved.auto_archive:
+                    auto_archive_days = saved.archive_days
+            except (OSError, sqlite3.Error, ValueError):
+                typer.echo("Project settings unavailable. Automatic archiving skipped.", err=True)
         if auto_archive_days is not None:
             memory.check_binding()
             run_cleanup(memory.database, memory.scope, auto_archive_days, apply=True)

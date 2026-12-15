@@ -146,6 +146,17 @@ def test_local_http_boundary_and_secret_rejection(memory):
             query = json.dumps({"query": "SQLite busy, line 16"})
             status, matches = request("/api/related-errors", query, **headers)
             assert status == 200 and json.loads(matches)[0]["score"] == 100
+            snapshot = dict(id=1, originalError="SQLite busy, line 42", originalSolution="Close the writer")
+            edit = json.dumps(dict(**snapshot, error="Busy", solution="Wait"))
+            assert request("/api/error-update", edit, **headers)[0] == 200
+            assert request("/api/error-update", edit, **headers)[0] == 409
+            delete = json.dumps(dict(**snapshot, confirm=True))
+            assert request("/api/error-delete", delete, **headers)[0] == 409
+            current = dict(id=1, originalError="Busy", originalSolution="Wait")
+            assert request("/api/error-delete", json.dumps(current), **headers)[0] == 400
+            delete = json.dumps(dict(**current, confirm=True))
+            assert request("/api/error-delete", delete, **headers)[0] == 200
+            assert memory.read()["errors"] == []
         finally:
             server.shutdown()
             thread.join()

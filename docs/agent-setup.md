@@ -8,6 +8,10 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 ## Instructions for the coding agent
 
+When saving a handoff, return the checkpoint ID and session ID to the user. In the next session pass exactly one ID to `session_resume`. A request for the latest checkpoint needs the session ID.
+
+For the package installation route after the RC is available on PyPI, run `uv tool install agentmemory-local==0.1.0rc1`, then `agentmemory setup --client codex` in the target worktree. Keep that tool environment installed. The repository route below also works before publication.
+
 1. Record the user's current Git worktree as the target before changing directories. The AgentMemory repository is the installation source. Ask for the target only when the current workspace has none or the intended project is unclear.
 2. Clone the supplied AgentMemory repository into a persistent directory under the user's home outside the target project. Reuse an existing AgentMemory checkout with the setup command when available. Preserve local edits and use the existing checkout's version if the user asks to keep it.
 3. Use the local `uv` executable. If it is missing, install it for the current user using the platform instructions, then use its full executable path if the shell has not picked up the new PATH. Git and local command execution are prerequisites. [uv installation](https://docs.astral.sh/uv/getting-started/installation/)

@@ -26,6 +26,37 @@ function usageTable(usage) {
   return table;
 }
 
+function scheduleControls(schedule, target = detail, onSave = storageAction) {
+  if (!schedule) {
+    target.append(element("p", "Schedule unavailable. Check schedule.db in the backup folder. Manual backups are still available.", "review"));
+    return;
+  }
+  const row = element("div", "", "backup");
+  const interval = element("select");
+  interval.setAttribute("aria-label", "Automatic backup frequency");
+  for (const [hours, label] of [[0, "Off"], [1, "Hourly"], [24, "Daily"], [168, "Weekly"]]) {
+    interval.add(new Option(label, hours, false, hours === schedule.hours));
+  }
+  const apply = element("button", "Save schedule");
+  apply.onclick = () => onSave("backups/schedule", {hours: Number(interval.value)});
+  row.append(interval, apply);
+  target.append(element("h3", "Automatic backups"), row);
+  const date = seconds => new Date(seconds * 1000).toLocaleString();
+  const note = element("p", "Runs while the dashboard or MCP server is active. Keeps the latest " +
+    schedule.keep + " automatic copies. Manual backups stay until you remove them.", "meta");
+  target.append(note);
+  if (schedule.last) target.append(element("p", "Last automatic backup — " + date(schedule.last)));
+  if (!schedule.hours) return;
+  const messages = {
+    empty: "Waiting for project records.",
+    failed: "Backup failed. Check disk space and permissions.",
+    rotation_failed: "Backup saved. Older copies could not be removed.",
+  };
+  if (messages[schedule.state]) target.append(element("p", messages[schedule.state], "review"));
+  const next = schedule.due * 1000 <= Date.now() ? "Due now" : date(schedule.due);
+  target.append(element("p", "Next attempt — " + next));
+}
+
 function renderStorage(data) {
   detail.replaceChildren(usageTable(data.usage));
   detail.append(element("p", "Selected project only. Sizes cover text and vectors, including archived decisions.", "meta"));
@@ -37,13 +68,15 @@ function renderStorage(data) {
   result.id = "storageResult";
   result.setAttribute("role", "status");
   detail.append(result);
+  scheduleControls(data.schedule);
   detail.append(element("h3", "Local backups"));
   if (!data.backups.length) detail.append(element("p", "No backups for this project yet."));
   detail.append(element("p", data.directory, "location"));
   for (const snapshot of data.backups) {
     const row = element("div", "", "backup");
     const info = element("span", new Date(snapshot.created * 1000).toLocaleString());
-    info.append(element("small", formatBytes(snapshot.bytes) + " / " + snapshot.id.slice(0, 8)));
+    const type = snapshot.id.startsWith("auto-") ? "Automatic" : "Manual";
+    info.append(element("small", type + " / " + formatBytes(snapshot.bytes) + " / " + snapshot.id.slice(-8)));
     const restore = element("button", "Restore copy");
     restore.onclick = () => storageAction("backups/restore", {id: snapshot.id});
     row.append(info, restore);
@@ -53,7 +86,7 @@ function renderStorage(data) {
 
 async function storageAction(route, fields) {
   const current = revision;
-  const controls = detail.querySelectorAll("button");
+  const controls = detail.querySelectorAll("button:enabled, select:enabled");
   for (const button of controls) button.disabled = true;
   $("#message").textContent = "";
   const result = $("#storageResult");
@@ -66,7 +99,8 @@ async function storageAction(route, fields) {
         element("p", "The original database is still active. Open the copy with dashboard --db and the same project settings.", "meta"));
     } else {
       renderStorage(data);
-      if (fields) $("#storageResult").textContent = "Project backup created.";
+      if (route === "backups") $("#storageResult").textContent = "Project backup created.";
+      if (route === "backups/schedule") $("#storageResult").textContent = "Schedule saved.";
     }
   } catch (error) {
     if (revision !== current) return;

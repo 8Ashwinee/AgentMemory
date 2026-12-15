@@ -3,7 +3,7 @@
 
 **Your agent changes. Your context shouldn't.**
 
-Local-first, persistent, and shared project memory for AI coding agents.
+Save a decision in one coding session, resume it in another and see when the supporting files change. AgentMemory stores the project history in local SQLite.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -21,9 +21,41 @@ Open your Git project in local Codex and send this request:
 Install AgentMemory in the current Git project from https://github.com/emirhannavdar/AgentMemory
 ```
 
-Review any setup approvals and start a fresh session after registration. Ask Codex to save a decision and a checkpoint with the next step. In another session, ask it to resume the project from AgentMemory. [Setup guide and Claude Code instructions](docs/agent-setup.md)
+Review any setup approvals and start a fresh session after registration. Ask Codex to save a decision and a checkpoint with the next step and return the checkpoint ID. In another session, ask it to call `session_resume` with that checkpoint ID. [Setup guide and Claude Code instructions](docs/agent-setup.md)
+
+### Release candidate
+
+The package is `agentmemory-local` and the CLI is `agentmemory`. After [the RC appears on PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc1/), install it with `uv tool install agentmemory-local==0.1.0rc1` or `python -m pip install agentmemory-local==0.1.0rc1` in a virtual environment. Run `agentmemory setup --client codex` in your project. Until then, use the checkout instructions below.
+
+## Quick start from source
+
+With Git and uv installed, run these commands in an AgentMemory checkout. The named demo uses its own project scope.
+
+```sh
+uv sync --locked --python 3.12
+uv run agentmemory doctor --mcp
+uv run agentmemory add --project demo --title "Use SQLite" --body "Keep project data local."
+uv run agentmemory health --project demo
+uv run agentmemory dashboard --project demo
+```
 
 ## Open the local dashboard
+
+![Local dashboard with synthetic project decisions](docs/assets/dashboard.png)
+
+### Review memory health
+
+Open **Memory health** to inspect conflicts, similar pairs, Git evidence, archive suggestions, backups and database integrity. Select a finding to review its records. From the CLI, use `agentmemory health --json`. [Read the report and benchmark methodology](docs/memory-health.md)
+
+![Health report and conflict review](docs/assets/memory-health.png)
+
+### Extend the dashboard
+
+Open **Plugins** to import and enable a [local TOML rule or template](docs/plugins.md). Try [the evidence check](examples/plugins/require-evidence.toml) to find decisions without source references. Plugins start disabled.
+
+![Installed TOML plugins](docs/assets/plugins.png)
+
+### Start the server
 
 Run this in your Git worktree with AgentMemory installed:
 
@@ -41,15 +73,27 @@ In **Conflicts**, open a decision and compare the alternatives for its key. Conf
 
 Open **Storage & backups** below the record list to see per-project record counts and payload sizes. Choose **Create project backup** for a local SQLite snapshot. **Restore copy** creates a new database and shows its path. Open it with `agentmemory dashboard --db "<restored path>"` in the same worktree, adding the same `--project` for named projects. [Backup and restore guide](docs/database-backup.md)
 
+In **Storage & backups → Automatic backups**, choose Hourly, Daily or Weekly and select **Save schedule**. The dashboard or the MCP server for the same project must be running. The next launch catches up on a missed backup. AgentMemory keeps the latest seven automatic copies separately from manual backups. [Scheduling and retention](docs/database-backup.md#automatic-project-backups)
+
+### Project settings
+
+Open **Project settings** below the record list. **Save preferences** applies the following choices to this database path and project. Linked Git worktrees share preferences. A different clone or restored database path starts with its own defaults.
+
+- **Archiving** sets the review age in days. Automatic archiving is off by default. Enable it to archive eligible decisions at that age on subsequent dashboard launches. Saving preferences never archives records immediately.
+- **Dashboard search** matches an exact phrase or all terms in any order. Choose a default sort order for the record list. CLI and MCP retrieval are unchanged.
+- **Privacy** keeps search text out of the browser address by default. Enabling it can expose queries in browser history and copied links. Turn off local MCP counters to stop future recording for this Git project. Existing totals remain available. The server environment override `AGENTMEMORY_USAGE=0` takes precedence.
+
+Use **Save schedule** separately to update automatic backups. Both the settings panel and **Storage & backups** manage the same schedule. Preferences live in the local AgentMemory data directory in `preferences.sqlite3` and stay outside memory snapshots.
+
 ### Review old decisions
 
-Open **Archive suggestions** below the record list to review decisions at least 90 days old, oldest first. Select a decision to inspect its history before archiving it. Restore it from **Archive** to make it active again.
+Open **Archive suggestions** below the record list to review eligible decisions, oldest first. The default threshold is 90 days. Select a decision to inspect its history before archiving it. Restore it from **Archive** to make it active again.
 
 Age starts at creation and resets on an edit, an exact duplicate save or a restore. Reads and searches leave it unchanged. Decisions with an unknown age, a decision key, Git evidence (including earlier revisions) or any checkpoint reference stay protected. Pre-upgrade decisions remain undated until the next qualifying write.
 
 Run `agentmemory cleanup --days 90` for a read-only preview. Add `--apply` to recheck eligibility under a write lock and archive the current matches together. This never permanently deletes records. Both commands support `--db` and `--project`.
 
-For automatic archiving on a single dashboard launch, run `agentmemory dashboard --auto-archive-days 180`. The setting applies once at startup for that project. Normal launches do no cleanup. The review list always uses 90 days.
+For a single launch, run `agentmemory dashboard --auto-archive-days 180`. This overrides the saved startup policy once. The review list continues to use the saved threshold. The standalone cleanup command keeps its own 90-day default.
 
 ## Track MCP usage
 
@@ -70,6 +114,16 @@ agentmemory similar --id 1
 
 Error memory is explicit and project-scoped. Repeating the same pair reuses its ID. Search checks all supplied words against the error and solution. Agents can use `error_store` and `error_search` over MCP.
 
+Open an entry in **Errors** and choose **Edit error** or **Delete error**. If another session changed the entry, refresh and review the latest version first. Edits keep the ID and replace the previous text without revision history. Deletion requires confirmation and permanently removes the pair from the current database. Existing backups remain unchanged.
+
+Use the ID returned by `error-search` to update either field or both. Only run the final command if you intend to delete the entry.
+
+```sh
+agentmemory error-update --id 1 --solution "Commit the open transaction before retrying"
+agentmemory error-update --id 1 --error "SQLite database is locked"
+agentmemory error-delete --id 1 --yes
+```
+
 For an unfamiliar message, open **Errors → Find similar** or pass `--similar`. This compares error messages by word overlap, ignoring common variable details such as line numbers, process IDs, ports and long hex addresses. Remaining numeric codes must agree. A score measures shared words, not the likelihood that the fix works. Opening a saved error also shows related solutions.
 
 Open an active decision for up to five similar records. The score uses distinct words in the title and body, with case and Unicode normalization. Suggestions require two shared words and at least 70% Sørensen–Dice overlap. You decide whether to archive a record.
@@ -78,7 +132,7 @@ The dashboard's **Priority** order uses references in the last 20 project checkp
 
 ## Export project decisions
 
-In the dashboard, open **Decisions → Export** and choose Markdown or JSONL. The download includes eligible decisions from the entire project, even when a search filter is active. The dialog reports how many records were skipped. Custom templates are available from the CLI.
+In the dashboard, open **Decisions → Export** and choose Markdown or JSONL. The download includes eligible decisions from the entire project, even when a search filter is active. The dialog reports how many records were skipped. Enabled templates are available in the same dialog.
 
 Run in a Git worktree, or pass `--project NAME` for a named project. Choose a new output path. The default format is Markdown.
 
@@ -98,7 +152,7 @@ version = 1
 template = "[$id] $title"
 ```
 
-Run `agentmemory export --plugin index.toml --output index.txt`. Each record supplies `$id`, `$title` and `$body`. Use `$$` for a literal dollar sign. The renderer adds a newline after each record. Templates use UTF-8 TOML up to 16 KiB and are loaded only by explicit path. The output is a plaintext snapshot. Use [database backup](docs/database-backup.md) to preserve full history and checkpoints.
+Run `agentmemory export --plugin index.toml --output index.txt`. Each record supplies `$id`, `$title` and `$body`. Use `$$` for a literal dollar sign. The renderer adds a newline after each record. Version 1 templates use UTF-8 TOML up to 16 KiB and require an explicit path. The output is a plaintext snapshot. Use [database backup](docs/database-backup.md) to preserve full history and checkpoints.
 
 ## Use Cursor
 
@@ -110,170 +164,11 @@ From the target Git worktree with AgentMemory installed, run `agentmemory setup 
 
 This animation illustrates a synthetic project using direct MCP calls through Codex App Server. [Watch the MP4](docs/assets/codex-handoff.mp4) · [Run the demo locally](docs/preview-release.md#verify-handoff-without-model-usage)
 
-## Overview
+## How it works
 
-AI coding agents are changing the way developers build software.
+A project-bound MCP stdio server and the CLI use the same local SQLite store. Agents save decisions and checkpoints explicitly. Linked worktrees share a project identity. Independent clones start with separate memory. File hashes and Git history help identify stale evidence before a handoff.
 
-However, they still face a fundamental problem: **context does not reliably survive across sessions, tools, and providers.**
-
-Every time you start a new session or switch between coding agents, you may need to explain your project architecture, previous decisions, coding conventions, known issues, and development progress all over again.
-
-AgentMemory aims to solve this problem.
-
-It is an open-source, local-first memory layer designed to give AI coding agents persistent, structured, and shared project knowledge without requiring cloud infrastructure or paid APIs.
-
-**One project. One memory. Multiple agents.**
-
-## The Problem
-
-Modern AI coding workflows introduce several challenges:
-
-- Context is lost between sessions.
-- Different agents maintain separate memory systems.
-- Developers repeatedly explain the same project details.
-- Architectural decisions are forgotten.
-- Previously resolved errors may be repeated.
-- Large context windows increase token consumption.
-- Project knowledge becomes fragmented across conversations.
-- Cloud-based memory solutions can introduce privacy concerns and vendor lock-in.
-
-AgentMemory aims to provide a unified memory layer that addresses these challenges.
-
-## Vision
-
-Build a universal, provider-independent memory layer for AI-assisted software development.
-
-A developer should be able to:
-
-1. Start working on a project with Claude Code.
-2. Save important architectural decisions and development progress.
-3. Continue the same project with Codex.
-4. Switch to Cursor or another compatible coding agent.
-5. Retrieve relevant project knowledge without rebuilding the entire context.
-
-The memory should belong to the project and its developer, not to a specific AI provider.
-
-## How It Works
-
-The following diagram represents the proposed architecture.
-
-```mermaid
-flowchart TD
-    A[Claude Code] --> M[MCP / Integration Layer]
-    B[Codex] --> M
-    C[Cursor] --> M
-    D[Other AI Agents] --> M
-
-    M --> E[AgentMemory Core]
-    F[CLI] --> E
-
-    E --> G[Project Isolation]
-    E --> H[Memory Management]
-    E --> I[Search and Retrieval]
-    E --> J[Context Optimization]
-
-    G --> K[(Local SQLite Database)]
-    H --> K
-    I --> K
-    J --> K
-```
-
-AgentMemory is designed to run locally on the developer's machine.
-
-Compatible agents will interact with a shared memory core through the Model Context Protocol (MCP) or dedicated integrations.
-
-Project knowledge will be stored in a local SQLite database and retrieved when relevant to the current task.
-
-No mandatory cloud service. No mandatory paid API. No provider lock-in.
-
-## Feature Scope
-
-| Feature | Description |
-|---|---|
-| Persistent Memory | Preserve project knowledge across sessions. |
-| Cross-Agent Memory | Share knowledge between compatible coding agents. |
-| Project Isolation | Keep memory separated across different projects. |
-| Full-Text Search | Retrieve relevant information using SQLite FTS5. |
-| Semantic Search | Find relevant memories based on meaning. |
-| Context Compression | Reduce unnecessary context and token consumption. |
-| Decision Tracking | Record architectural and technical decisions. |
-| Error Memory | Preserve known errors and their verified solutions. |
-| Session Resume | Restore relevant context from previous sessions. |
-| Git Awareness | Associate memories with repository history and changes. |
-| Conflict Detection | Identify potentially contradictory or outdated memories. |
-| Secret Filtering | Help prevent sensitive information from being stored. |
-| Memory Dashboard | Inspect, manage, and organize project memories. |
-
-The roadmap below distinguishes available features from planned work.
-
-## Design Principles
-
-### Local First
-
-Project memory should remain on the developer's machine by default.
-
-### Privacy First
-
-Developers should have control over what is stored, retrieved, exported, and deleted.
-
-### Agent Agnostic
-
-AgentMemory should not depend on a single AI model, provider, or coding tool.
-
-### Zero Mandatory Infrastructure Cost
-
-Core functionality should work without paid APIs, external databases, GPUs, or centralized servers.
-
-### Transparent Memory
-
-Stored knowledge should be inspectable, editable, and removable by the developer.
-
-### Simplicity
-
-Prefer reliable, lightweight solutions over unnecessary dependencies and architectural complexity.
-
-### Extensibility
-
-New agents, search engines, and memory integrations should be supported through modular interfaces.
-
-## What Makes AgentMemory Different?
-
-AgentMemory aims to combine the following capabilities into a single developer-focused memory layer:
-
-- Shared memory across different coding agents.
-- Project-aware and Git-aware knowledge.
-- Structured architectural decision history.
-- Persistent error and solution tracking.
-- Detection of conflicting or outdated knowledge.
-- Local storage with developer-controlled data.
-- Context retrieval designed to reduce unnecessary token usage.
-
-Rather than simply storing conversation history, AgentMemory aims to preserve the knowledge that matters throughout a project's lifecycle.
-
-These are design goals, not claims of unique or completed functionality. Competitive research and technical benchmarks will help validate them.
-
-## Technology Stack
-
-### Core
-
-- Python 3.12+
-- SQLite
-- SQLite FTS5
-- MCP Python SDK
-- Pydantic
-- Typer
-- uv
-- Pytest
-- ONNX Runtime for optional local semantic search
-
-### Future Extensions
-
-- GitHub Actions for cross-platform checks
-- sqlite-vec
-- Sentence Transformers
-- FastAPI
-
-Additional technologies may be introduced when justified by performance, reliability, or integration requirements.
+The default search engine uses SQLite FTS5. Optional [semantic and hybrid search](docs/semantic-search.md) runs locally on CPU. No paid embedding API or central service is required. AgentMemory uses Python 3.12+, Typer, Pydantic and the MCP Python SDK.
 
 ## Roadmap
 
@@ -310,7 +205,7 @@ Additional technologies may be introduced when justified by performance, reliabi
 
 - [x] Local semantic and hybrid search with a SQLite vector cache.
 - [x] Automatic checkpoint-based prioritization.
-- [ ] Context optimization.
+- [x] Context optimization.
 - [x] Exact decision deduplication and similar decision suggestions.
 - [x] Project-scoped error and solution recall.
 - [x] Dashboard conflict resolution with reversible archiving.
@@ -321,22 +216,23 @@ Additional technologies may be introduced when justified by performance, reliabi
 
 ### Phase 4 — Open Source Release
 
-- [ ] Installation documentation.
-- [ ] Usage examples.
-- [ ] Demo GIF and video.
+- [x] Installation documentation.
+- [x] Usage examples.
+- [x] Demo GIF and video.
 - [ ] PyPI distribution.
 - [ ] GitHub Releases.
 - [x] Contribution guidelines.
-- [ ] Automated CI checks.
+- [x] Automated CI checks.
 - [ ] Security review.
 
 ### Phase 5 — Ecosystem and Growth
 
 - [x] Cursor workspace MCP registration.
 - [ ] Additional agent integrations.
-- [x] Local TOML export plugins.
+- [x] Local TOML export plugins and health rules.
+- [x] Read-only CLI and dashboard health reports.
 - [x] Local memory dashboard.
-- [ ] Token efficiency benchmarks.
+- [x] Token efficiency benchmarks.
 - [ ] Community-driven development.
 
 ## Supported Agents
@@ -352,27 +248,13 @@ AgentMemory is designed to remain independent of any individual AI provider.
 
 ## Project Status
 
-AgentMemory is preparing a Codex source preview. Wheel and source installs passed CLI and MCP checks on Windows 11, Ubuntu on WSL2 and macOS. The Codex handoff demo ran on Windows. [Detailed project status](docs/PROJECT_STATUS.md)
+The Codex preview candidate is local. Earlier package checks covered Windows, Ubuntu on WSL2 and macOS. See the [candidate checklist](docs/preview-release.md) for current evidence and outstanding checks. [Detailed project status](docs/PROJECT_STATUS.md)
 
 Install from a source checkout with `uv sync --locked`, then run `uv run agentmemory doctor`. [Installation diagnostics](docs/diagnostics.md) · [MCP setup](docs/MCP.md) · [Search guide](docs/semantic-search.md)
 
 ## Security and Privacy
 
-Security and privacy are core architectural requirements.
-
-The project aims to provide:
-
-- Local data storage by default.
-- No mandatory external data transmission.
-- Project-level memory isolation.
-- Sensitive information filtering.
-- Explicit memory deletion.
-- Developer-controlled memory retrieval.
-- Protection against unauthorized memory access.
-
-Secret filtering will be treated as a defense-in-depth mechanism, not a guarantee that sensitive information can never be stored.
-
-Security limitations and the threat model will be documented as the project evolves.
+Keep local databases, plaintext exports, backups and dashboard links private. Agents may send retrieved content to a model provider. Secret filtering is best effort. See the [security policy](SECURITY.md) for trust boundaries and private reporting.
 
 ## Contributing
 

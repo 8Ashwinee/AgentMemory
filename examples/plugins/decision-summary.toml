@@ -1,0 +1,5 @@
+version = 2
+name = "decision-summary"
+type = "export"
+description = "One heading and rationale per decision."
+template = "Decision $id — $title\n$body\n"

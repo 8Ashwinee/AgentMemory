@@ -6,12 +6,17 @@ from pathlib import Path
 
 from ..database.backup import DatabaseCopyError
 from ..exporters import Format
+from ..error_memory import ErrorConflict
+from ..health.analyzer import analyze
+from .plugins_api import plugins_api
 from ..project import ProjectResolutionError
+from ..preferences import SettingsConflict, save_preferences, scope_key
 from ..secret_filter import SecretDetectedError
 from ..storage import RevisionConflictError
 from ..usage import usage_report
 from .backups import restore_snapshot, storage_info
 from .data import Dashboard
+from .schedule import configure, run_due, status
 
 
 ASSETS = {
@@ -22,6 +27,9 @@ ASSETS = {
     "/recall.js": ("recall.js", "text/javascript"),
     "/backups.js": ("backups.js", "text/javascript"),
     "/usage.js": ("usage.js", "text/javascript"),
+    "/settings.js": ("settings.js", "text/javascript"),
+    "/health.js": ("health.js", "text/javascript"),
+    "/plugins.js": ("plugins.js", "text/javascript"),
 }
 
 
@@ -35,6 +43,16 @@ class LocalServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server: LocalServer
+
+    def _storage(self, *, create=False):
+        memory = self.server.dashboard
+        data = storage_info(memory, create=create)
+        try:
+            data["schedule"] = status(memory)
+        except (OSError, sqlite3.Error):
+            # Keep manual backup and recovery available if the schedule file is damaged.
+            data["schedule"] = None
+        self._send(200, data)
 
     def log_message(self, *args):
         pass
@@ -69,12 +87,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, "Open the current link printed by the dashboard command.")
         try:
             if self.command == "GET":
+                if self.path == "/api/health":
+                    return self._send(200, analyze(self.server.dashboard))
+                if self.path == "/api/plugins":
+                    return self._send(200, plugins_api(self.server.dashboard))
+                if self.path == "/api/settings":
+                    memory = self.server.dashboard
+                    settings = memory.settings()
+                    try:
+                        schedule = status(memory)
+                    except (OSError, sqlite3.Error):
+                        schedule = None
+                    return self._send(200, dict(settings=settings.model_dump(), schedule=schedule))
                 if self.path == "/api/usage":
                     memory = self.server.dashboard
                     memory.check_binding()
                     return self._send(200, usage_report(memory.database, memory.scope))
                 if self.path == "/api/storage":
-                    return self._send(200, storage_info(self.server.dashboard))
+                    return self._storage()
                 if self.path == "/api/memory":
                     return self._send(200, self.server.dashboard.read())
                 if self.path.startswith("/api/export/"):
@@ -89,26 +119,45 @@ class Handler(BaseHTTPRequestHandler):
                     if decision > 0:
                         return self._send(200, self.server.dashboard.read(decision))
                 return self._send(404, "Unknown resource.")
-            if self.headers.get("Origin") != f"http://{self.server.host}":
-                return self._send(403, "Invalid origin.")
             size = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Origin") != f"http://{self.server.host}":
+                # Windows can reset the socket before the client sees 403 if the body is unread.
+                if 0 < size <= 131072:
+                    self.connection.settimeout(1)
+                    self.rfile.read(size)
+                return self._send(403, "Invalid origin.")
             if not 0 < size <= 131072 or self.headers.get_content_type() != "application/json":
                 return self._send(400, "Invalid request.")
             fields = json.loads(self.rfile.read(size))
+            if self.path == "/api/plugins" and isinstance(fields, dict):
+                return self._send(200, plugins_api(self.server.dashboard, fields))
+            if self.path == "/api/settings":
+                memory = self.server.dashboard
+                memory.check_binding()
+                saved = save_preferences(scope_key(memory.database, memory.scope), fields)
+                return self._send(200, saved.model_dump())
             if self.path == "/api/backups" and fields == {}:
-                return self._send(200, storage_info(self.server.dashboard, create=True))
+                return self._storage(create=True)
+            if self.path == "/api/backups/schedule" and isinstance(fields, dict) and set(fields) == {"hours"}:
+                configure(self.server.dashboard, fields["hours"])
+                if fields["hours"]:
+                    run_due(self.server.dashboard)
+                return self._storage()
             if self.path == "/api/backups/restore" and isinstance(fields, dict) and set(fields) == {"id"}:
                 return self._send(200, restore_snapshot(self.server.dashboard, fields["id"]))
             if self.path == "/api/related-errors" and isinstance(fields, dict):
                 matches = self.server.dashboard.related_errors(fields["query"], fields.get("exclude_id"))
                 return self._send(200, matches)
             if not isinstance(fields, dict) or self.path not in (
-                "/api/add", "/api/update", "/api/archive", "/api/restore", "/api/resolve", "/api/error"
+                "/api/add", "/api/update", "/api/archive", "/api/restore", "/api/resolve", "/api/error",
+                "/api/error-update", "/api/error-delete",
             ):
                 return self._send(400, "Invalid request.")
             result = self.server.dashboard.write(self.path[5:], fields)
             return self._send(200, result)
-        except DatabaseCopyError as error:
+        except SettingsConflict:
+            self._send(409, "Settings changed in another window. Reopen settings before saving.")
+        except (DatabaseCopyError, ErrorConflict) as error:
             self._send(409, str(error))
         except SecretDetectedError:
             if self.path.startswith("/api/export/"):
