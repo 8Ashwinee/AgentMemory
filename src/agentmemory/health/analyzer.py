@@ -9,7 +9,7 @@ from ..database.store import find_git_project_id
 from ..plugins.health_rules import matches
 from ..plugins.registry import installed
 from ..preferences import preferences, scope_key
-from ..project import GitProject
+from ..project import GitProject, ProjectResolutionError
 from ..retention import DAY, candidates
 from .backups import backup_check
 from .decisions import decisions
@@ -27,6 +27,13 @@ def _project_checks(connection, memory, scope, checks):
     if isinstance(project, GitProject):
         project = find_git_project_id(connection, project)
     tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+    if "git_scan" in tables and isinstance(memory.scope, GitProject):
+        from ..git_intelligence.service import status
+        try:
+            if status(memory)["state"] == "stale":
+                checks.append(_check("discovery", "warning", "HEAD changed. Refresh Git Intelligence."))
+        except (ValueError, OSError, sqlite3.Error, ProjectResolutionError):
+            checks.append(_check("discovery", "unknown", "Check access to the scanned worktree."))
     items = decisions(connection, project, tables, memory.directory) if project else []
     active = [item for item in items if not item["archived"]]
     if not active:

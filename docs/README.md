@@ -5,6 +5,7 @@ Codex preview guides and research. Architectural proposals describe the original
 ## Project management
 
 - [Dashboard and CLI guide](dashboard.md)
+- [Git History Intelligence](git-history-intelligence.md)
 - [Launch copy and project artwork](launch.md)
 
 - [Memory health](memory-health.md)

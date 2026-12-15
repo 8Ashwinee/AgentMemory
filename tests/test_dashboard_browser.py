@@ -61,6 +61,30 @@ def browser_page(tmp_path, monkeypatch):
             thread.join()
 
 
+def test_git_intelligence(browser_page, tmp_path):
+    page = browser_page
+    page.click('button:text("Discover this project")')
+    page.wait_for_selector('text=Create a first commit to discover this project.')
+    (tmp_path / "cache.py").write_text("import sqlite3")
+    subprocess.run(["git","add","cache.py"],cwd=tmp_path,check=True)
+    subprocess.run(["git","-c","user.name=Demo","-c","user.email=demo@example.org",
+                    "-c","commit.gpgsign=false","commit","-qm","feat: cache"],cwd=tmp_path,check=True)
+    page.click("#discovery")
+    page.click('button:text("Scan project")')
+    page.wait_for_selector(".gitRow",timeout=40000)
+    page.click('button:text-is("Timeline")')
+    page.locator(".gitRow").first.focus()
+    page.keyboard.press("Enter")
+    page.select_option('select[aria-label="Review action"]',"dismiss")
+    page.click('button:text("Confirm review")')
+    page.wait_for_selector(".gitRow")
+    page.click("#theme")
+    page.set_viewport_size(dict(width=375,height=820))
+    page.click('button:text-is("Code map")')
+    assert "cache.py" in page.inner_text(".gitRows")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def test_quick_start_and_agents(browser_page):
     page = browser_page
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])

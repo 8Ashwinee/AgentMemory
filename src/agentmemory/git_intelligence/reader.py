@@ -1,0 +1,185 @@
+"""Bounded binary Git plumbing. No shell, checkout, pathspecs or revision input from clients."""
+
+import os
+import re
+import subprocess
+from pathlib import PurePosixPath
+from tempfile import TemporaryFile
+from threading import Event, Thread
+from time import monotonic
+
+from ..project import git_environment
+from ..secret_filter import reject_credential_path, reject_secrets
+
+MAX_FILE = 512 * 1024
+MAX_TOTAL = 32 * 1024 * 1024
+MAX_FILES = 2000
+EXCLUDE = re.compile(
+    r"(?i)(?:^|/)(?:\.env[^/]*|\.git|\.ssh|\.aws|node_modules|\.?venv|vendor|build|target|dist|"
+    r"coverage|__pycache__|.*(?:credential|secret|password|private[-_]?key|token).*|"
+    r".*\.(?:crt|pem|der|cer|jks|key|lock|map|sqlite3?|db|pyc)|.*\.min\..*|"
+    r".*(?:-lock|generated|\.g)\.[^/]+)(?:/|$)"
+)
+PRIVATE = re.compile(r"(?i)@|://|[<>\\]|(?:^|\s)(?:/|[a-z]:/)|[\x00-\x1f]|\b\d{9,}\b|[A-Za-z0-9_-]{40,}")
+
+
+class ScanError(ValueError):
+    pass
+
+
+def safe(value, limit=128):
+    if (
+        not isinstance(value, str)
+        or not 0 < len(value) <= limit
+        or not value.isprintable()
+        or PRIVATE.search(value)
+    ):
+        return ""
+    try:
+        reject_secrets(value)
+    except ValueError:
+        return ""
+    return value
+
+
+def allowed(path):
+    if not safe(path, 320) or ":" in path or EXCLUDE.search(path) or ".." in path.split("/"):
+        return False
+    if any(
+        part.endswith((" ", "."))
+        or part.split(".")[0].upper()
+        in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(10)), *(f"LPT{i}" for i in range(10))}
+        for part in path.split("/")
+    ):
+        return False
+    try:
+        reject_credential_path(PurePosixPath(path))
+    except ValueError:
+        return False
+    return str(PurePosixPath(path)) == path and path != "."
+
+
+def decode(raw):
+    try:
+        return raw.decode()
+    except UnicodeError:
+        return ""
+
+
+class Reader:
+    def __init__(self, root, cancel=None):
+        self.root = root
+        self.cancel = cancel or Event()
+        self.deadline = monotonic() + 60
+        self.gaps = set()
+        self.metrics = dict(processes=0, bytes=0, skipped=0, inspected=0, new_commits=0)
+
+    def check(self):
+        if self.cancel.is_set():
+            raise ScanError("Scan cancelled.")
+        if monotonic() > self.deadline:
+            raise ScanError("Time limit reached. Retry to reuse completed batches or reduce scope.")
+
+    def git(self, *args, stdin=b"", cap=16 << 20):
+        self.check()
+        command = [
+            "git",
+            "--no-pager",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "log.showSignature=false",
+            "-c",
+            "core.hooksPath=" + os.devnull,
+            "-c",
+            "diff.renameLimit=200",
+            *args,
+        ]
+        self.metrics["processes"] += 1
+        with TemporaryFile() as source:
+            source.write(stdin)
+            source.seek(0)
+            with subprocess.Popen(
+                command,
+                cwd=self.root,
+                env=git_environment(),
+                stdin=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            ) as proc:
+                data = bytearray()
+
+                def consume():
+                    while chunk := proc.stdout.read(65536):
+                        data.extend(chunk)
+                        if len(data) > cap:
+                            proc.kill()
+                            break
+
+                worker = Thread(target=consume, daemon=True)
+                worker.start()
+                try:
+                    while worker.is_alive():
+                        self.check()
+                        worker.join(0.05)
+                    if len(data) > cap:
+                        raise ScanError("Git output limit reached. Reduce the history window.")
+                    if proc.wait(timeout=max(0.1, self.deadline - monotonic())):
+                        raise ScanError("Git object missing or inaccessible. Check local history.")
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                    worker.join()
+        self.metrics["bytes"] += len(data)
+        return bytes(data)
+
+    def tree(self, head, prefix, quick):
+        files = {}
+        for entry in self.git("ls-tree", "-rz", head).split(b"\0"):
+            if not entry:
+                continue
+            meta, raw = entry.split(b"\t", 1)
+            mode, _, oid = meta.split()
+            path = decode(raw)
+            if not mode.startswith(b"100") or not allowed(path):
+                self.metrics["skipped"] += 1
+                self.gaps.add("Excluded or unsafe paths")
+                continue
+            if prefix and not path.startswith(prefix + "/"):
+                continue
+            if quick and path.split("/")[-1] not in {"package.json", "pyproject.toml"}:
+                continue
+            if len(files) >= MAX_FILES:
+                self.gaps.add("File count limit")
+                self.metrics["skipped"] += 1
+                continue
+            files[path] = oid.decode()
+        return files
+
+    def blobs(self, ids):
+        if not ids:
+            return
+        batch = lambda keys: "".join(k + "\n" for k in keys).encode()
+        sizes = self.git("cat-file", "--batch-check", stdin=batch(ids))
+        remaining = MAX_TOTAL
+        wanted = []
+        for row in sizes.splitlines():
+            fields = row.split()
+            if len(fields) != 3 or fields[1] != b"blob" or int(fields[2]) > min(remaining, MAX_FILE):
+                self.gaps.add("Missing or oversized blobs")
+                continue
+            remaining -= int(fields[2])
+            wanted.append(fields[0].decode())
+        for start in range(0, len(wanted), 128):
+            keys = wanted[start : start + 128]
+            data = self.git("cat-file", "--batch", stdin=batch(keys), cap=MAX_TOTAL + 65536)
+            offset = 0
+            for key in keys:
+                self.check()
+                end = data.index(b"\n", offset)
+                name, kind, size = data[offset:end].split()
+                if kind != b"blob" or name.decode() != key:
+                    raise ScanError("Unexpected Git object.")
+                offset = end + 1 + int(size)
+                yield key, data[end + 1 : offset]
+                offset += 1

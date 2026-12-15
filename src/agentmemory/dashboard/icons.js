@@ -1,5 +1,6 @@
 // Local line icons, distributed under the project MIT license.
 const paths = {
+  branch:"M6 8v8M6 16c0-6 12-1 12-8M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   agents:"M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM12 7V3H9M8 12v2m8-2v2M1 12v3m22-3v3",
   guide:"M12 6C9 4 6 4 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14",
   copy:"M9 9h12v12H9zM15 6V3H3v12h3",

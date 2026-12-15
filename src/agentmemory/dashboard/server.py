@@ -16,11 +16,16 @@ from ..storage import RevisionConflictError
 from ..usage import usage_report
 from .backups import restore_snapshot, storage_info
 from .data import Dashboard
+from .discovery import Discovery
+from ..git_intelligence.reader import ScanError
 from .agents import agent_summary, probe
 from .schedule import configure, run_due, status
 
 
 ASSETS = {
+    "/discovery.js": ("discovery.js", "text/javascript"),
+    "/findings.js": ("findings.js", "text/javascript"),
+    "/discovery.css": ("discovery.css", "text/css"),
     "/agents.js": ("agents.js", "text/javascript"),
     "/agents.css": ("agents.css", "text/css"),
     "/inter.woff2": ("inter.woff2", "font/woff2"),
@@ -62,6 +67,7 @@ class LocalServer(ThreadingHTTPServer):
         self.token = secrets.token_urlsafe(32)
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
+        self.discovery = Discovery(dashboard)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -110,6 +116,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, "Open the current link printed by the dashboard command.")
         try:
             if self.command == "GET":
+                if self.path == "/api/git":
+                    return self._send(200, self.server.discovery.handle(self.path))
                 if self.path == "/api/agents":
                     return self._send(200, agent_summary(self.server.dashboard))
                 if self.path == "/api/health":
@@ -154,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 131072 or self.headers.get_content_type() != "application/json":
                 return self._send(400, "Invalid request.")
             fields = json.loads(self.rfile.read(size))
+            if self.path.startswith("/api/git/") and isinstance(fields, dict):
+                return self._send(200, self.server.discovery.handle(self.path, fields))
             if self.path == "/api/agents/check" and fields == {}:
                 return self._send(200, probe(self.server.dashboard))
             if self.path == "/api/plugins" and isinstance(fields, dict):
@@ -182,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, "Invalid request.")
             result = self.server.dashboard.write(self.path[5:], fields)
             return self._send(200, result)
+        except ScanError as error:
+            self._send(400, str(error))
         except SettingsConflict:
             self._send(409, "Settings changed in another window. Reopen settings before saving.")
         except (DatabaseCopyError, ErrorConflict) as error:

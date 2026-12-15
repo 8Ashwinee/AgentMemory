@@ -9,6 +9,7 @@
 @import "components.css";
 @import "workspace.css";
 @import "agents.css";
+@import "discovery.css";
 
 * {box-sizing:border-box}
 html, body {overflow-x:clip}

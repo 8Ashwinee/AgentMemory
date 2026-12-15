@@ -1,0 +1,68 @@
+"""Local server lifecycle for user-authorized discovery."""
+
+import sqlite3
+from threading import Event, Lock, Thread
+
+from ..git_intelligence import service
+from ..git_intelligence.local import local_changes
+from ..git_intelligence.reader import ScanError
+from ..git_intelligence.scan import options
+from ..project import ProjectResolutionError
+
+
+class Discovery:
+    def __init__(self, memory):
+        self.memory = memory
+        self.guard = Lock()
+        self.cancel = Event()
+        self.running = False
+        self.notice = ""
+        if not isinstance(memory.scope, str) and memory.database.is_file():
+            try:
+                info = service.status(memory)
+                if info["state"] == "stale" and info["config"]["auto"]:
+                    self.start(info["config"])
+            except (ValueError, sqlite3.Error, OSError, ProjectResolutionError):
+                self.notice = "Could not check scan settings."
+
+    def start(self, config):
+        with self.guard:
+            if self.running:
+                raise ScanError("Scan already running.")
+            self.running = True
+            self.notice = ""
+            self.cancel.clear()
+        Thread(target=self._worker, args=(config,), daemon=True).start()
+        return dict(state="scanning")
+
+    def _worker(self, config):
+        try:
+            service.scan(self.memory, cancel=self.cancel, **config)
+            self.notice = "Scan complete."
+        except ScanError as error:
+            self.notice = str(error)
+        except Exception:
+            self.notice = "Scan failed. Check Git access, the database and scan limits."
+        finally:
+            self.running = False
+
+    def handle(self, path, fields=None):
+        if fields is None and path == "/api/git":
+            if self.running:
+                return dict(state="scanning")
+            return dict(service.report(self.memory), notice=self.notice)
+        if not isinstance(fields, dict):
+            raise ValueError
+        if path == "/api/git/cancel" and not fields:
+            self.cancel.set()
+            return dict(state="cancelling")
+        if path == "/api/git/scan":
+            return self.start(options(**fields))
+        if path == "/api/git/local":
+            return local_changes(self.memory, options(**fields))
+        if path == "/api/git/review":
+            return service.review(self.memory, **fields)
+        if path == "/api/git/clear" and fields == {"confirm": "clear"} and not self.running:
+            self.notice = ""
+            return service.clear(self.memory)
+        raise ValueError

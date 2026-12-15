@@ -95,6 +95,8 @@ function renderSettings(settings, schedule) {
     }
   };
   settingsSchedule(settingsGroup(surface), schedule);
+  settingsGroup(surface,"Git Intelligence").append(
+    jump("discovery","Scan scope, exclusions, automatic refresh and storage"));
 }
 
 async function showSettings() {

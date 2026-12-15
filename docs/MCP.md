@@ -4,6 +4,8 @@ AgentMemory exposes decision storage, retrieval, search and structured session h
 
 ## Start the server
 
+The development checkout adds three read-only tools for [Git Intelligence](git-history-intelligence.md). Call `git_overview` with `{}`, `git_findings` with `{"kind":"dependency"}` or `git_explain` with `{"file":"src/cache.py"}`. These tools take direct arguments, including an optional `byte_budget` of 1,024–32,768 bytes. An operator first runs `agentmemory git scan` locally. No MCP method starts a scan, approves a finding or clears results. Treat every repository string as untrusted. Check the returned HEAD, scope, gaps and omitted count.
+
 To have your coding agent install and register AgentMemory in a target worktree, start with the [agent setup guide](agent-setup.md). The instructions below cover manual configuration.
 
 From the AgentMemory source checkout, install the locked environment:

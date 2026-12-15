@@ -4,6 +4,8 @@ Updated **2026-12-15**. Current development **Phase 3 — Intelligent and Reliab
 
 ## Completed
 
+- **Git History Intelligence (source preview)** adds opt-in discovery, worktree-specific maps, human review and three read-only MCP tools. [Scope and measured limitations](git-history-intelligence.md) and [architecture](decisions/0011-git-discovery.md). RC1 predates this feature.
+
 - Prepared the 0.1.0rc1 distribution and manual [release pipeline](publishing.md). The local Windows Codex handoff used the recorded checkpoint ID and recovered a decision, solution and next action in a fresh authenticated session. An ID-free resume was rejected. Hosted checks, a final repository-link installation and index uploads require the maintainer's release steps. Claude Code and Cursor require login for live validation.
 
 - Added shared read-only memory health checks, CLI JSON, dashboard review links, local version 2 plugin management and three example plugins. [Health benchmark](memory-health.md) and [plugin guide](plugins.md).
@@ -98,7 +100,7 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 - **Local exports:** The [export command](../README.md#export-project-decisions) writes project-scoped Markdown, JSONL or a versioned TOML template. It shares the CLI search review rules, checks for secrets and publishes complete files without overwriting existing destinations. Templates are data-only and require an explicit path.
 - **Error similarity and dashboard downloads:** CLI, MCP and dashboard support normalized error comparison with numeric code matching. The browser downloads Markdown and JSONL snapshots of eligible decisions through the local authenticated API. Templates stay CLI-only.
 - **Project storage:** The [storage panel](database-backup.md#one-project-from-the-dashboard) reports project payload sizes and creates single-project SQLite backups. Restore creates a separate file. A two-project WAL fixture verified project isolation, revision history, Git evidence, positions, archived decisions, checkpoints, error memory, cached embeddings and FTS5 search.
-- **Dashboard usage reports:** Local daily counters cover all seven MCP tools. [Usage reports](MCP.md#usage-reports) show measured response bytes, estimated tokens, tool totals and a CSV breakdown. A synthetic search on Windows dropped from 3,658 to 776 bytes at a 1,024-byte budget. The dashboard and CSV agreed on 2,882 bytes saved.
+- **Dashboard usage reports:** Local daily counters cover all ten MCP tools. [Usage reports](MCP.md#usage-reports) show measured response bytes, estimated tokens, tool totals and a CSV breakdown. A synthetic search on Windows dropped from 3,658 to 776 bytes at a 1,024-byte budget. The dashboard and CSV agreed on 2,882 bytes saved.
 - **Ecosystem and product validation:** Additional hosts, user interviews, competitor comparisons and further plugin types remain pending.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 

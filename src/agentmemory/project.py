@@ -16,11 +16,19 @@ class GitProject:
     inode: str
 
 
-def run_git(directory: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    """Run a local Git query without repository overrides from the environment."""
+def git_environment():
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env["GIT_NO_REPLACE_OBJECTS"] = "1"
     env["GIT_NO_LAZY_FETCH"] = "1"
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_ALLOW_PROTOCOL"] = ""
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    return env
+
+
+def run_git(directory: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    """Run a local Git query without repository overrides from the environment."""
+    env = git_environment()
     try:
         return subprocess.run(
             ["git", *args],
