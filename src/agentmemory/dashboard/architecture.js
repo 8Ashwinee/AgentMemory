@@ -208,6 +208,8 @@ function architecturePanel(host, initialItems) {
   const output = element("section", "", "archSurface");
   output.setAttribute("aria-live", "polite");
 
+  let loadState = "loading";
+  let loadError = "";
   let latest = null;
   const copyPrompt = copyAnalysis(
     "Copy agent prompt",
@@ -244,7 +246,17 @@ function architecturePanel(host, initialItems) {
   }
 
   function renderView() {
-    if (!latest) return;
+    if (loadState === "loading") {
+      output.replaceChildren(element("p", "Loading architecture…", "meta"));
+      return;
+    }
+    if (loadState === "error") {
+      const msg = element("p", loadError, "warning");
+      msg.setAttribute("role", "alert");
+      output.replaceChildren(msg);
+      return;
+    }
+    if (loadState !== "ready" || !latest) return;
     output.replaceChildren();
     if (latest.message) output.append(element("p", latest.message, "meta"));
     if (latest.warning) output.append(element("p", latest.warning, "meta"));
@@ -585,11 +597,16 @@ function architecturePanel(host, initialItems) {
   async function loadArchitecture() {
     const seq = ++requestSeq;
     const requestedPkg = pkgSelect.value;
-    output.textContent = "Loading architecture…";
+    loadState = "loading";
+    loadError = "";
+    latest = null;
+    renderView();
     try {
       const result = await api("git/analysis", { mode: "architecture", package: requestedPkg });
       if (seq !== requestSeq || panelGeneration !== generation || !host.isConnected) return;
       latest = result;
+      loadState = "ready";
+      loadError = "";
       if (latest.packages?.length) {
         pkgSelect.replaceChildren(new Option("All packages", ""));
         for (const p of latest.packages) pkgSelect.add(new Option(p, p));
@@ -598,7 +615,10 @@ function architecturePanel(host, initialItems) {
       renderView();
     } catch (error) {
       if (seq !== requestSeq || panelGeneration !== generation || !host.isConnected) return;
-      output.textContent = error.message;
+      latest = null;
+      loadState = "error";
+      loadError = error.message || "Could not load architecture.";
+      renderView();
     }
   }
 

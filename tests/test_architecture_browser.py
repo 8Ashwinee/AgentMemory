@@ -202,6 +202,116 @@ def test_architecture_race_condition_keeps_latest_package_selection(browser_page
     assert "Late stale error" not in surface_text
 
 
+def test_architecture_filter_preserves_loading_error_and_applies_on_load(browser_page, tmp_path):
+    page = browser_page
+    (tmp_path / "package.json").write_text(
+        '{"name":"root","workspaces":["apps/*","libs/*"]}', encoding="utf-8"
+    )
+    (tmp_path / "apps/web/src").mkdir(parents=True)
+    (tmp_path / "apps/web/package.json").write_text(
+        '{"name":"web","main":"src/index.ts","dependencies":{"@org/ui":"workspace:*"}}', encoding="utf-8"
+    )
+    (tmp_path / "apps/web/src/index.ts").write_text("export const web = 1;\n", encoding="utf-8")
+    (tmp_path / "apps/web/src/theme.ts").write_text("export const theme = 2;\n", encoding="utf-8")
+    (tmp_path / "libs/ui/src").mkdir(parents=True)
+    (tmp_path / "libs/ui/package.json").write_text(
+        '{"name":"@org/ui","main":"src/button.ts"}', encoding="utf-8"
+    )
+    (tmp_path / "libs/ui/src/button.ts").write_text("export const button = 2;\n", encoding="utf-8")
+    commit(tmp_path, "feat: stale filter regression fixture")
+
+    page.click('button:text("Discover this project")')
+    page.click('button:text("Scan project")')
+    page.click('button:text-is("Architecture")', timeout=40000)
+    page.wait_for_selector(".archGraph svg", timeout=20000)
+
+    pkg_select = page.get_by_label("Architecture package")
+    filter_input = page.get_by_label("Filter by path, layer or target")
+
+    # 1. Load package B (libs/ui) first so B is rendered.
+    pkg_select.select_option("libs/ui")
+    page.wait_for_selector('.archSurface :text("libs/ui/src/button.ts")', timeout=15000)
+
+    # Intercept requests for apps/web so we can pause, reject, or resolve deterministically.
+    page.evaluate("""() => {
+      const origFetch = window.fetch.bind(window);
+      window.__archQueue = [];
+      window.fetch = (url, opts) => {
+        if (String(url).includes("/api/git/analysis") && opts?.body) {
+          const body = JSON.parse(opts.body);
+          if (body.mode === "architecture" && body.package === "apps/web") {
+            return new Promise((resolve, reject) => {
+              window.__archQueue.push({
+                resolveReal: () => origFetch(url, opts).then(resolve, reject),
+                fail: msg => resolve(new Response(JSON.stringify(msg), {
+                  status: 500, headers: {"Content-Type": "application/json"}
+                })),
+              });
+            });
+          }
+        }
+        return origFetch(url, opts);
+      };
+    }""")
+
+    # 2. Select package A (apps/web) and type into the filter WHILE A is still loading.
+    pkg_select.select_option("apps/web")
+    page.wait_for_function("() => window.__archQueue.length === 1")
+    filter_input.fill("theme")
+    surface_text = page.inner_text(".archSurface")
+    assert "Loading architecture" in surface_text
+    assert "libs/ui/src/button.ts" not in surface_text
+    assert filter_input.input_value() == "theme"
+
+    # 3. Fail package A's request, then type into the filter again — error must persist, no stale B.
+    page.evaluate('() => window.__archQueue[0].fail("Package A temporarily unavailable")')
+    page.wait_for_selector('.archSurface :text("Package A temporarily unavailable")', timeout=15000)
+    filter_input.fill("button")
+    surface_text = page.inner_text(".archSurface")
+    assert "Package A temporarily unavailable" in surface_text
+    assert "libs/ui/src/button.ts" not in surface_text
+    assert filter_input.input_value() == "button"
+
+    # 4. Trigger a fresh load of package A with filter text "theme" already set,
+    #    then resolve A successfully — existing filter must stay intact and filter A's newly loaded report.
+    filter_input.fill("theme")
+    pkg_select.select_option("libs/ui")
+    page.wait_for_selector('.archSurface', timeout=15000)
+    pkg_select.select_option("apps/web")
+    page.wait_for_function("() => window.__archQueue.length === 2")
+    page.evaluate("() => window.__archQueue[1].resolveReal()")
+    page.wait_for_selector('.archSurface :text("Modules (1)")', timeout=15000)
+    surface_text = page.inner_text(".archSurface")
+    modules_text = page.locator('.archSection:has(h3:text-is("Modules (1)"))').inner_text()
+    assert filter_input.input_value() == "theme"
+    assert "apps/web/src/theme.ts" in modules_text
+    assert "apps/web/src/index.ts" not in modules_text
+    assert "libs/ui/src/button.ts" not in surface_text
+
+    # 5. Late stale success and late stale error after switching back to libs/ui must not touch UI or filter.
+    filter_input.fill("button")
+    pkg_select.select_option("apps/web")
+    page.wait_for_function("() => window.__archQueue.length === 3")
+    pkg_select.select_option("libs/ui")
+    page.wait_for_selector('.archSurface :text("libs/ui/src/button.ts")', timeout=15000)
+    page.evaluate("() => window.__archQueue[2].resolveReal()")
+    page.wait_for_timeout(300)
+    assert "libs/ui/src/button.ts" in page.inner_text(".archSurface")
+    assert "apps/web/src/theme.ts" not in page.inner_text(".archSurface")
+    assert filter_input.input_value() == "button"
+
+    pkg_select.select_option("apps/web")
+    page.wait_for_function("() => window.__archQueue.length === 4")
+    pkg_select.select_option("libs/ui")
+    page.wait_for_selector('.archSurface :text("libs/ui/src/button.ts")', timeout=15000)
+    page.evaluate('() => window.__archQueue[3].fail("Late error after switch")')
+    page.wait_for_timeout(300)
+    surface_text = page.inner_text(".archSurface")
+    assert "libs/ui/src/button.ts" in surface_text
+    assert "Late error after switch" not in surface_text
+    assert filter_input.input_value() == "button"
+
+
 def test_architecture_dashboard_cycles_desktop_and_mobile(browser_page, tmp_path):
     page = browser_page
     (tmp_path / "package.json").write_text(
