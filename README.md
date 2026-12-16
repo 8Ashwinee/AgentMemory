@@ -28,6 +28,12 @@ agentmemory git preflight --file services/catalog.py --file pyproject.toml
 
 For an agent, start with `git_onboarding` and request `git_preflight` for the files you plan to edit. Both read the local scan. The operator decides when to refresh it. [CLI and dashboard guide](docs/preflight.md) · [Eight measured scenarios](docs/preflight-benchmark.md)
 
+### Historical risk analysis (source checkout)
+
+Before changing a file, check for earlier reversals, repeated fixes and unresolved decisions. Run `agentmemory git risk --file services/catalog.py` after a scan. The report includes reasons, affected files and test suggestions. A partial scan returns **unknown** and still shows the evidence it found.
+
+This feature is available from source after 0.1.0. [Try the CLI, dashboard or MCP workflow](docs/preflight.md#historical-risk-analysis).
+
 ## Why did we remove Redis?
 
 Imagine joining a project and asking your agent to add caching. It finds Redis in the Git log. Should it bring Redis back?

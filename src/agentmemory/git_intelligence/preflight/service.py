@@ -12,7 +12,9 @@ from ..service import report
 from .checklist import annotate
 from .decisions import linked
 from .errors import related_errors
+from .history import history
 from .ranking import fit
+from .risk import assess, unavailable
 
 
 def validate(files, depth, package):
@@ -24,51 +26,14 @@ def validate(files, depth, package):
         raise ScanError("Choose a package directory.")
 
 
-def history(rows, paths):
-    removals = {}
-    returns = {}
-    for event in reversed(rows):
-        if event["kind"] != "dependency" or event["path"] not in paths:
-            continue
-        key = event["path"], event["dependency"]
-        if event["title"].startswith("Removed "):
-            removals[key] = event["commit"]
-        elif key in removals:
-            returns[event["id"]] = removals.pop(key)
-    for r in rows:
-        if r["path"] not in paths and r.get("previous") not in paths:
-            continue
-        if "date" in r:
-            item = {
-                k: r[k]
-                for k in (
-                    "id",
-                    "kind",
-                    "path",
-                    "previous",
-                    "commit",
-                    "title",
-                    "subject",
-                    "target",
-                    "reason",
-                    "date",
-                    "basis",
-                    "inverse_in_scope",
-                )
-                if k in r
-            }
-            if r["review"] == "pending" and r["kind"] in ("revert", "dependency", "fix", "inverse"):
-                item["candidate"] = True
-            if r["id"] in returns:
-                item["possible_reintroduction_after"] = returns[r["id"]]
-            yield item
-
-
 def analyze(
     memory, mode, *, files=None, package="", depth=1, decision_id=None, commit=None, budget=None
 ):
     files = [] if files is None else files
     validate(files, depth, package)
+    risk = mode == "risk"
+    if risk:
+        mode = "preflight"
     if mode not in ("preflight", "onboarding", "hotspots", "cochange", "impact", "decisions"):
         raise ScanError("Unknown report.")
     if mode in ("preflight", "impact", "cochange") and not files:
@@ -88,6 +53,8 @@ def analyze(
         "Inferred relationships require review. Missing evidence does not imply safety.",
     )
     if data["state"] not in ("current", "partial"):
+        if risk:
+            result["items"] = [unavailable(path, "Refresh the saved scan.") for path in sorted(paths)]
         return fit(result, budget)
     checkout, slot, _ = context(memory)
     if not checkout or checkout.commit != data["head"]:
@@ -128,13 +95,17 @@ def analyze(
                 )
             }
             if mode == "preflight":
+                chains = {}
+                aliases = {path: {path} for path in paths}
                 for path in sorted(paths):
                     chain = lineage.lookup(db, project, slot, path)
+                    chains[path] = chain
                     for hop in chain["lineage"]:
                         items.append(dict(kind="rename", basis="observed", **hop))
                         # Never attach evidence from a path now occupied by another file.
                         if hop["previous_path"] not in known:
                             related.add(hop["previous_path"])
+                            aliases[path].add(hop["previous_path"])
                     if chain["lineage"] and not chain["complete"]:
                         result["gaps"] = sorted(
                             set(result.get("gaps", [])) | {"Rename history incomplete"}
@@ -154,11 +125,14 @@ def analyze(
             )
             items.extend(decisions)
             if mode in ("onboarding", "preflight"):
-                items.extend(
+                errors = list(
                     related_errors(
                         db, project, rows, related, decisions, mode == "onboarding" and not package
                     )
                 )
+                items.extend(errors)
+                if risk:
+                    items.extend(assess(result, rows, chains, aliases, decisions, errors))
         if mode == "onboarding":
             result["inventory"] = {
                 "languages": sorted({row["language"] for row in rows if row.get("language")}),
@@ -180,7 +154,8 @@ def analyze(
                     }
                 )
         if mode == "preflight":
-            items.extend(history(rows, paths))
+            if not risk:
+                items.extend(history(rows, paths))
             annotate(items)
     if context(memory)[0] != checkout:
         raise ScanError("Checkout changed. Retry.")

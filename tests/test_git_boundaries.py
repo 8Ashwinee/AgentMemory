@@ -166,6 +166,12 @@ def test_stdio_and_http(project, tmp_path):
                 reply = await client.call_tool(tool, dict(args, byte_budget=1024))
                 assert not reply.is_error and reply.structured_content["items"]
                 assert len(reply.content[0].text.encode()) <= 1024
+            risk = await client.call_tool(
+                "git_preflight", dict(files=["cache.py"], include_risk=True, byte_budget=1024)
+            )
+            assert not risk.is_error
+            assert risk.structured_content["items"][0]["kind"] == "risk"
+            assert len(risk.content[0].text.encode()) <= 1024
             none = await client.call_tool("git_explain", {"file": "unknown.py"})
             assert not none.structured_content["items"]
             assert (await client.call_tool("git_explain", {"file": "../bad"})).is_error

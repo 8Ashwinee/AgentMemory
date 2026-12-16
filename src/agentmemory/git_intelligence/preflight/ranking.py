@@ -6,6 +6,8 @@ from ..._mcp.context_budget import measurement
 
 
 def priority(row):
+    if row["kind"] == "risk":
+        return {"high": -4, "unknown": -3, "medium": -2, "low": -1}[row["level"]]
     if row.get("status") == "needs_review":
         return 0
     return {

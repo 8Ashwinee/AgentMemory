@@ -33,13 +33,15 @@ function analysisRows(host, result, inspect, filter="") {
     for (const row of matching.slice(offset,offset+30)) {
       const entry = element("article","","gitDelta");
       const heading = row.kind.replaceAll("_"," ");
-      const name = row.kind==="decision" ? "#" + row.decision_id + " " + (row.title || "Review required") :
+      const name = row.kind==="risk" ? row.level[0].toUpperCase()+row.level.slice(1)+" risk — "+row.path :
+        row.kind==="decision" ? "#" + row.decision_id + " " + (row.title || "Review required") :
         row.kind==="error" ? "#" + row.error_id + " " + row.error :
         row.subject || row.title || row.path;
       entry.append(element("small",[heading,row.status?.replaceAll("_"," ") || row.basis,row.commit?.slice(0,10)].filter(Boolean).join(" / "),"meta"),
         element("h3",name));
       const facts = [row.body,row.solution,row.reason,...(row.review_reasons || [])];
-      if (row.path && row.path !== name) facts.push(row.path);
+      if (row.kind==="risk" && row.changes!==undefined) facts.push(riskCounts(row));
+      if (row.kind!=="risk" && row.path && row.path !== name) facts.push(row.path);
       if (row.kind==="rename") facts.push("Previously "+row.previous_path);
       if (row.kind==="hotspot") facts.push(row.commits+" commits / "+row.fixes+" fix commits / +"+row.added+
         " −"+row.removed+" lines / "+new Date(row.last*1000).toISOString().slice(0,10));

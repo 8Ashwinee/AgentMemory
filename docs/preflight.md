@@ -2,6 +2,38 @@
 
 RC4 adds two read-only MCP tools and local review controls. In a Git worktree, run `agentmemory git scan --dry-run` and review the intended scope. Then run `agentmemory git scan --limit 200`. For an existing RC3 scan use `agentmemory git refresh` to rebuild the cache under the same settings. A new scan format resets the previous comparison baseline. Run another scan after a commit to compare again.
 
+## Historical risk analysis
+
+Available in the source checkout after 0.1.0. Run these commands in the target repository, replacing the checkout and file paths. Use the same `--db` for both commands if you use a custom database.
+
+```sh
+uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
+uv run --project /path/to/AgentMemory agentmemory git risk --file auth.py --file api.py --depth 2 --json
+```
+
+In **Git Intelligence → Pre-change Review**, select up to 20 files and choose **Review changes**. For MCP, request `git_preflight` with `{"files":["auth.py"],"include_risk":true}`. Reading a report never starts a scan. The results describe the saved history, not the consequences of a proposed diff.
+
+### How to read a rating
+
+Each distinct path gets a `risk` item. A level is a review heuristic, not a probability or a release gate. Count each of these signals once per file.
+
+- At least one decision needs review. Check its current evidence before relying on it.
+- A previous error links to the path or to an available decision for it.
+- An explicit revert or a possible exact reversal occurred. Inspect both commits to understand intent.
+- At least two distinct commits were classified as fixes using conventional commit subjects.
+- At least ten distinct commits touched the file in the scan.
+
+| Level | Interpretation |
+| --- | --- |
+| High | A decision needs review or at least two signal types apply. |
+| Medium | One signal applies and no decision needs review. |
+| Low | No signals were observed in the available complete history. Check suggested tests anyway. |
+| Unknown | Coverage is insufficient. This takes precedence over every other level. Review any visible signals manually. |
+
+For example, one possible reversal and a linked error yield high priority even if the file changed just three times. A healthy decision alone adds no risk. Follow the supporting commit, decision and error records. Inspect potential dependents and suggested tests across the selected files. Tests are never executed by this report.
+
+A stale, missing, partial, quick or filtered scan cannot establish low risk. Neither can an absent file, fewer than two observed commits, or a history chain that ends before file creation. Merges and truncated changes can stop a chain. Refresh the saved scan after HEAD changes. Increase the window where appropriate. Exact renames are followed back to creation. Reusing a path does not transfer earlier change counts. Counts exclude dismissed findings and duplicate reversal evidence for the same commit. The report uses local data only. Agent responses can reach your configured model.
+
 ## A catalog migration
 
 A teammate moved the catalog module twice. The old manifest cited by a decision changed. Before editing, open **Git Intelligence → Pre-change Review**, enter a path, press Enter to add it, and choose **Review changes**. Repeat for up to 20 repo-relative file arguments. An absent path may still have history or a containing workspace. A missing result is never a guarantee of safety.

@@ -19,6 +19,12 @@ def preflight(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json:
 
 
 @git.command()
+def risk(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json: Json = False):
+    """Estimate historical review priority per file and show the supporting evidence."""
+    run(db, as_json, lambda m: analyze(m, "risk", files=file, depth=depth))
+
+
+@git.command()
 def impact(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json: Json = False):
     """Inspect potential dependents, test hints and historical co-changes."""
     run(db, as_json, lambda m: analyze(m, "impact", files=file, depth=depth))

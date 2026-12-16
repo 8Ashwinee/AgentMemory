@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add read-only historical risk analysis via `git risk`, the dashboard and opt-in `git_preflight` reports. Unknown coverage stays explicit.
+
 ## v0.1.0
 
 - Ship local SQLite project memory, Git evidence, preflight reports, session handoffs and the local dashboard.
