@@ -9,6 +9,7 @@ from .context import DatabaseOption
 from .git import Json, run
 from .git_packages import git
 
+ByteBudget = Annotated[int | None, typer.Option("--byte-budget", min=1024, max=32768)]
 Files = Annotated[list[str], typer.Option("--file")]
 Depth = Annotated[int, typer.Option(min=1, max=2)]
 Budget = Annotated[int | None, typer.Option("--budget", min=1024, max=32768)]
@@ -26,9 +27,15 @@ def architecture(
 
 
 @git.command()
-def preflight(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json: Json = False):
+def preflight(
+    file: Files,
+    db: DatabaseOption = None,
+    depth: Depth = 1,
+    byte_budget: ByteBudget = None,
+    as_json: Json = False,
+):
     """Review decisions, historical evidence and tests before editing."""
-    run(db, as_json, lambda m: analyze(m, "preflight", files=file, depth=depth))
+    run(db, as_json, lambda m: analyze(m, "preflight", files=file, depth=depth, budget=byte_budget))
 
 
 @git.command()
@@ -44,9 +51,14 @@ def impact(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json: Js
 
 
 @git.command()
-def onboarding(db: DatabaseOption = None, package: str = "", as_json: Json = False):
+def onboarding(
+    db: DatabaseOption = None,
+    package: str = "",
+    byte_budget: ByteBudget = None,
+    as_json: Json = False,
+):
     """Read project or workspace context for a new session."""
-    run(db, as_json, lambda m: analyze(m, "onboarding", package=package))
+    run(db, as_json, lambda m: analyze(m, "onboarding", package=package, budget=byte_budget))
 
 
 @git.command()
