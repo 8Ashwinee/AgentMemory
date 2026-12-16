@@ -1,12 +1,12 @@
 # AgentMemory
 
-[![PyPI RC2](https://img.shields.io/badge/PyPI-0.1.0rc2-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc2/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc2/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
+[![PyPI RC3](https://img.shields.io/badge/PyPI-0.1.0rc3-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc3/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc3/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **Give your coding agent a project history on day one.**
 
 Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
 
-[RC2 announcement](https://github.com/emirhannavdar/AgentMemory/discussions/52) · [Quick start](#quick-start) · [Connect an agent](#install) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
+[What’s new in RC3](#what-changed-while-your-agent-was-away) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
 
 ## Why did we remove Redis?
 
@@ -19,7 +19,7 @@ Imagine joining a project and asking your agent to add caching. It finds Redis i
 | Why was Redis removed? | **Reason unknown.** The revert gives no explanation. |
 | What should the agent remember? | You review the evidence and decide whether to save a decision, link an existing one or dismiss the finding. |
 
-![RC2 scans a demo project, finds the Redis revert and records a reviewer’s decision to keep SQLite](docs/assets/git-intelligence.gif)
+![AgentMemory scans a demo project, finds the Redis revert and records a reviewer’s decision to keep SQLite](docs/assets/git-intelligence.gif)
 
 [Watch the 21-second MP4](docs/assets/git-intelligence.mp4) · [Reproduce the example in a temporary repo](docs/redis-walkthrough.md) · [Static timeline](docs/assets/redis-timeline.png)
 
@@ -27,15 +27,30 @@ Imagine joining a project and asking your agent to add caching. It finds Redis i
 
 ## What changed while your agent was away?
 
-**RC3 source preview** · The published RC2 quick start below covers the earlier feature set. To try RC3 from this checkout, run these commands in the target Git worktree with the path to your AgentMemory source. Replace CHECKPOINT_ID with a saved checkpoint ID.
+**New in [0.1.0rc3](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc3).** You saved a checkpoint before moving the catalog cache to SQLite. Three commits later, the original file is gone. Should the next agent recreate it?
 
-```sh
-uv run --project /path/to/AgentMemory agentmemory session changes --checkpoint-id CHECKPOINT_ID
-uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
-uv run --project /path/to/AgentMemory agentmemory git packages
-```
+In this sample project, open **Sessions**, select the latest checkpoint and expand **View changes**. You can see that `cache.py` moved to `services/catalog.py`. Two decisions cite files that changed. Review their evidence before resuming work.
 
-If the cache package moved, follow its exact renames, inspect which packages depend on it and see which decisions cite changed files. After another commit and a second scan with the same options, open **Changes** in Git Intelligence to compare findings. [Walk through RC3](docs/git-history-intelligence.md#rc3-workflows).
+| Since the checkpoint | Between two saved Git scans |
+| --- | --- |
+| ![Session summary with three commits, the cache rename and two decisions to review](docs/assets/rc3-session.png) | ![Changes tab showing the old module removed, a changed manifest, the new module and its test](docs/assets/rc3-changes.png) |
+
+**Git Intelligence → Code map** shows the two exact renames and the commit behind each one. **Packages** shows which workspace members might need testing. RC3 reads npm, pnpm and uv workspace declarations.
+
+<details>
+<summary>See the rename history and the catalog’s dependencies</summary>
+
+In **Git Intelligence → Changes**, compare two scans made with the same settings after different commits. Then open the current file in **Code map**. The newest move appears first. Follow both commits back to the original file.
+
+![File history from cache.py through services/cache.py to services/catalog.py](docs/assets/rc3-history.png)
+
+In **Packages**, select the catalog to see its four direct dependencies. Admin, mobile, web and checkout all depend on the catalog.
+
+![The catalog package with four direct dependencies and four potentially affected dependents](docs/assets/rc3-packages.png)
+
+</details>
+
+[Try these workflows in the CLI](docs/git-history-intelligence.md#rc3-workflows) · [Request changes over MCP](docs/MCP.md#rc3-optional-git-context)
 
 In [eight controlled questions](docs/git-context-benchmark.md), 2,048 bytes per answer kept all 12 scored facts. At 1,024 bytes three facts were missing, including two commit citations.
 
@@ -44,7 +59,7 @@ In [eight controlled questions](docs/git-context-benchmark.md), 2,048 bytes per 
 Use Python 3.12+, Git and [uv](https://docs.astral.sh/uv/). Run these commands in a Git project with at least one commit. You can try the dashboard without an agent account. For an isolated test, use the [Redis walkthrough](docs/redis-walkthrough.md).
 
 ```sh
-uv tool install agentmemory-local==0.1.0rc2
+uv tool install agentmemory-local==0.1.0rc3
 agentmemory doctor --mcp
 agentmemory git scan --dry-run
 agentmemory git scan --limit 200
@@ -83,7 +98,7 @@ The CLI, dashboard and MCP server share a local SQLite database. You choose what
 
 **Python 3.12+ · Git · Windows, Linux and macOS**
 
-[PyPI RC2](https://pypi.org/project/agentmemory-local/0.1.0rc2/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc2)
+[PyPI RC3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc3)
 
 ### Connect an agent
 
@@ -107,8 +122,8 @@ Restart the client and approve the server if prompted. Open **Agents** to inspec
 
 ### Other install options
 
-- **pip** — Run `python -m pip install agentmemory-local==0.1.0rc2` in a dedicated virtual environment. Keep the environment installed.
-- **Upgrade from RC1** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0rc2` if you used uv. Restart the client and check `agentmemory doctor --mcp`.
+- **pip** — Run `python -m pip install agentmemory-local==0.1.0rc3` in a dedicated virtual environment. Keep the environment installed.
+- **Upgrade from RC1 or RC2** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0rc3` if you used uv. Restart the client, check `agentmemory doctor --mcp` and refresh older Git scans once.
 - **Agent-assisted source install** — Open your target project in a coding agent that can run local commands and send the prompt below. This installs the repository version, which may differ from the pinned package.
 
 ```text
@@ -119,7 +134,7 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 | Client | Setup option | Verified scope |
 | --- | --- | --- |
-| Codex | `--client codex` | Earlier live Windows handoff verified. RC2 setup and stdio passed. Live RC2 handoff pending. |
+| Codex | `--client codex` | Earlier live Windows handoff verified. RC3 setup and stdio passed on Windows, Linux and macOS. Live RC3 handoff pending. |
 | Claude Code | `--client claude` | Configuration and stdio checked. Live sign-in test pending. |
 | Cursor | `--client cursor` | Workspace configuration and stdio checked. Live editor test pending. |
 
@@ -133,9 +148,9 @@ Use a disposable Git project with at least one commit. Replace `auth.py` with an
 
 **Fresh session in the same project**
 
-> Use AgentMemory session_resume with checkpoint_id YOUR_CHECKPOINT_ID. Tell me the next step and which decisions need review.
+> Use AgentMemory session_resume with checkpoint_id YOUR_CHECKPOINT_ID and include_changes set to true. Summarize committed changes, tell me which evidence to review and suggest the next step.
 
-Try it again after changing the evidence file. Look for `needs_review` in the returned decision. The checkpoint still tells you what to do next. [MCP tools and context budgets](docs/MCP.md) · [Watch the Codex handoff](docs/assets/codex-handoff.mp4)
+Change the evidence file and commit the edit in your disposable project. Try the same prompt again. Look for `needs_review` in the returned decision. The checkpoint still tells you what to do next. [MCP tools and context budgets](docs/MCP.md) · [Watch the Codex handoff](docs/assets/codex-handoff.mp4)
 
 ## Open the local dashboard
 
@@ -193,7 +208,7 @@ Pick a small change, check the discussion on the issue and follow the [fork-to-P
 | A regression test | [#40 — Check the co-change boundary at 50 and 51 files](https://github.com/emirhannavdar/AgentMemory/issues/40) |
 | A dashboard interaction | [#41 — Copy a relative path from a finding](https://github.com/emirhannavdar/AgentMemory/issues/41) |
 
-For a deeper Git challenge, [trace a file through multiple renames](https://github.com/emirhannavdar/AgentMemory/issues/37) or [compare consecutive scans](https://github.com/emirhannavdar/AgentMemory/issues/49). Check the [contribution map](CONTRIBUTING.md#contribution-map) for more options.
+For a deeper Git challenge, add a test for a reused file name or a workspace with ambiguous package references. Check the [contribution map](CONTRIBUTING.md#contribution-map) for more options.
 
 [Good first issues](https://github.com/emirhannavdar/AgentMemory/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) · [Help wanted](https://github.com/emirhannavdar/AgentMemory/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) · [Ask a question](https://github.com/emirhannavdar/AgentMemory/discussions/categories/q-a)
 
