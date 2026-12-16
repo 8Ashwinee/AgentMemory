@@ -13,7 +13,7 @@ Date: **2026-12-16** · Repository: [emirhannavdar/AgentMemory](https://github.c
 | Open Issues | 15 | 19 (15 existing + 4 new scoped post-0.1.0 issues) |
 | Published Releases | `v0.1.0` (PyPI + GitHub, 12 MCP tools) | `v0.1.0` preserved; `main` synced with Git Architecture (13 MCP tools) |
 | Cross-platform CI on `main` | Passed on `199e823` | Passed on `23a1ae0` ([Run #49820994194](https://github.com/emirhannavdar/AgentMemory/actions/runs/49820994194): Windows, Linux, macOS) |
-| External Directory PRs / Listings | 0 | 2 PRs + 1 official MCP directory submission |
+| External Directory PRs / Listings | 0 | 2 awesome-list PRs + 1 community MCP directory submission (`TensorBlock#10132`) |
 | GitHub Discussions | 4 (#28, #46, #52, #61) | 5 (added [#69](https://github.com/emirhannavdar/AgentMemory/discussions/69)) |
 
 ## 2. Competitor & market synthesis
@@ -54,7 +54,7 @@ Reviewing active projects in `docs/research/competitive-analysis.md` and live Gi
 - **GitHub Discussions:** [#69 — AgentMemory 0.1.0 is on PyPI — plus Historical Risk & Git Architecture on main](https://github.com/emirhannavdar/AgentMemory/discussions/69)
 - **Awesome Agent Memory (Mnemoverse):** [PR #136 — Add AgentMemory to MCP memory servers](https://github.com/mnemoverse/awesome-agent-memory/pull/136)
 - **Awesome Agent Memory (TeleAI-UAGI):** [PR #273 — Add AgentMemory to emerging memory projects](https://github.com/TeleAI-UAGI/Awesome-Agent-Memory/pull/273)
-- **TensorBlock Awesome MCP Servers:** [Issue #10132 — Add MCP server: AgentMemory](https://github.com/TensorBlock/awesome-mcp-servers/issues/10132)
+- **TensorBlock Awesome MCP Servers (community directory):** [Issue #10132 — Add MCP server: AgentMemory](https://github.com/TensorBlock/awesome-mcp-servers/issues/10132) (automated draft PR [#10133](https://github.com/TensorBlock/awesome-mcp-servers/pull/10133))
 
 ### Directories deferred due to explicit upstream rules (do not violate)
 - `modelcontextprotocol/servers`: retired third-party README listings; publish to `registry.modelcontextprotocol.io` via `server.json` (#66).
@@ -157,13 +157,25 @@ Hacker News guidelines prohibit posting AI-generated or AI-edited text verbatim.
 > agentmemory dashboard
 > ```
 >
-> All storage stays in a local SQLite/FTS5 file, and the same read-only analysis service powers the CLI, local dashboard, and MCP stdio server (`agentmemory setup --client codex|claude|cursor`).
+> All storage stays in a local SQLite/FTS5 file, and the same read-only analysis service powers the CLI, local dashboard, and MCP stdio server. Configure your client in the target worktree with one of:
+>
+> ```sh
+> agentmemory setup --client codex
+> agentmemory setup --client claude
+> agentmemory setup --client cursor
+> ```
 >
 > If you are experimenting with local MCP memory servers or have a real example where a coding agent should have questioned an older decision, I would love to hear how you handle stale context: https://github.com/emirhannavdar/AgentMemory
 
 ## 5. Open-source integration opportunities
 
-1. **Official MCP Registry (`registry.modelcontextprotocol.io`):** Complete [#66](https://github.com/emirhannavdar/AgentMemory/issues/66) (`server.json`) and publish `io.github.emirhannavdar/agentmemory` via `mcp-publisher` alongside `v0.2.0`. Downstream directories (PulseMCP, Glama, Smithery) auto-sync from the official registry.
+1. **Official MCP Registry (`registry.modelcontextprotocol.io`):** Complete [#66](https://github.com/emirhannavdar/AgentMemory/issues/66) following the required PyPI ownership sequence ([MCP Registry package types](https://modelcontextprotocol.io/registry/package-types)):
+   1. Prepare and validate `server.json` (`"name": "io.github.emirhannavdar/agentmemory"`, `"registryType": "pypi"`, `"identifier": "agentmemory-local"`).
+   2. Keep the PyPI ownership marker `<!-- mcp-name: io.github.emirhannavdar/agentmemory -->` in `docs/PYPI.md` (configured via `pyproject.toml` `readme = "docs/PYPI.md"`).
+   3. Publish the matching PyPI release (`0.2.0`) containing that `docs/PYPI.md`.
+   4. Verify live PyPI package metadata exposes the ownership marker.
+   5. Publish `server.json` to `registry.modelcontextprotocol.io`.
+   Third-party directories (such as PulseMCP, Glama, and Smithery) can be verified or submitted separately according to each directory's own listing process.
 2. **Zero-install `uvx` launch ergonomics:** Document and test `uvx --from agentmemory-local agentmemory-mcp --worktree <path>` in MCP client examples so users can trial the server with one JSON block.
 3. **Complementary workflow with symbol-navigation MCP servers (e.g., Serena) and `AGENTS.md`:** Publish a short guide showing how static `AGENTS.md` rules, symbol-level code navigation, and AgentMemory's Git-verified decision/risk/architecture memory complement each other without overlapping.
 4. **Live Claude Code and Cursor verification:** Turn the first community handoff reports from Discussion [#69](https://github.com/emirhannavdar/AgentMemory/discussions/69) into documented, verified client guides in `docs/agent-setup.md`.
@@ -172,7 +184,7 @@ Hacker News guidelines prohibit posting AI-generated or AI-edited text verbatim.
 
 | Window | Focus | Concrete actions | Success signal |
 | --- | --- | --- | --- |
-| **Days 1–7** | Foundation & first wave | Monitor & respond to PRs on `mnemoverse#136`, `TeleAI#273`, `TensorBlock#10132`. Support volunteers on `#31` and `#41` with fast PR reviews (<24h). Submit web form on `mcpservers.org/submit`. Claim listing on Glama/PulseMCP/Smithery once indexed. | Directory listings live; first external PR merged; zero stale PRs. |
-| **Days 8–14** | Technical storytelling & `0.2.0` prep | Publish the Dev.to technical article (with AI disclosure) and post in `r/Python` Showcase Thread and `r/LocalLLaMA` Project Showcase (do not duplicate across subs on the same day). Ship `server.json` (#66) and publish to `registry.modelcontextprotocol.io`. | Independent install reports; Claude Code / Cursor handoff confirmations; Official MCP Registry live. |
-| **Days 15–21** | Release `0.2.0` & Show HN | Release `0.2.0` on PyPI (bundling Historical Risk + Git Architecture + 13 MCP tools). On/after **2026-12-25** (repo age >= 14 days), submit human web form to `hesreallyhim/awesome-claude-code`. Write your own Show HN submission around the `0.2.0` release and stay online for technical Q&A. | Verified `0.2.0` PyPI installs; technical Q&A feedback turning into real issues. |
+| **Days 1–7** | Foundation & first wave | Monitor & respond to PRs on `mnemoverse#136`, `TeleAI#273`, and community directory issue `TensorBlock#10132` (draft PR `#10133`). Support volunteers on `#31` and `#41` with fast PR reviews (<24h). Submit web form on `mcpservers.org/submit` and check third-party directory submission flows (Glama, PulseMCP, Smithery) individually. | Directory listings live; first external PR merged; zero stale PRs. |
+| **Days 8–14** | Technical storytelling & `0.2.0` / Registry prep | Publish the Dev.to technical article (with AI disclosure) and post in `r/Python` Showcase Thread and `r/LocalLLaMA` Project Showcase (do not duplicate across subs on the same day). Prepare and validate `server.json` (#66) and verify the `<!-- mcp-name: io.github.emirhannavdar/agentmemory -->` marker in `docs/PYPI.md` ahead of `0.2.0`. | Independent install reports; Claude Code / Cursor handoff confirmations; `server.json` validated locally. |
+| **Days 15–21** | Release `0.2.0`, Official MCP Registry & Show HN | Follow the ordered release sequence: release `0.2.0` on PyPI (bundling Historical Risk, Git Architecture, 13 MCP tools, and the `docs/PYPI.md` ownership marker) -> verify live PyPI metadata -> publish `server.json` to `registry.modelcontextprotocol.io`. On/after **2026-12-25** (repo age >= 14 days), submit human web form to `hesreallyhim/awesome-claude-code`. Write your own Show HN submission around `0.2.0` and stay online for technical Q&A. | Verified `0.2.0` PyPI installs; Official MCP Registry live after PyPI check; technical Q&A turning into real issues. |
 | **Days 22–30** | Contributor retention & ecosystem | Triage all community issues from Show HN / Reddit / Discussions into clean `good first issue` / `help wanted` tasks. Review and merge JS/TS static import (#67) or per-file risk (#68) contributions. Optionally add Glama backlink and submit to `punkpeye/awesome-mcp-servers`. | Repeat external contributors; documented real-world workflows; healthy issue velocity. |

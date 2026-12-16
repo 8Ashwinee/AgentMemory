@@ -30,11 +30,11 @@ agentmemory dashboard
 
 | Dimension | Plain `AGENTS.md` / notes | Hosted cloud memory APIs | AgentMemory |
 | --- | --- | --- | --- |
-| Storage & privacy | Local static files | External server & API keys | Local SQLite/FTS5; zero mandatory cloud or telemetry |
-| Freshness checks | Manual | Rarely tied to Git blobs | Checks file SHA-256 & Git ancestry; withholds stale advice |
-| Pre-edit repository history | None | Chat history only | Reads local Git commits, reverts, workspaces & architecture |
-| Worktree & clone isolation | Shared repo text | Account/project key | Linked worktrees share decisions; separate clones stay isolated |
-| Context size control | Full file loaded | Provider-dependent | Deterministic 1,024–32,768 UTF-8 byte budgets with omission counts |
+| Storage & privacy | Local static files | Typically remote service & API credentials (some offer self-hosting) | Local SQLite/FTS5; zero mandatory cloud or telemetry |
+| Freshness checks | Manual | Varies by provider; usually not bound to local Git working-tree digests | Checks decision file SHA-256 & checkpoint Git ancestry; withholds stale advice |
+| Pre-edit repository history | None | Varies; primarily stores conversations or extracted facts | Reads local Git commits, reverts, workspaces & architecture |
+| Worktree & clone isolation | Shared repo text | Typically scoped by account, user, or project ID | Linked worktrees share decisions; separate clones stay isolated |
+| Context size control | Full file loaded | Varies by provider (often top-k retrieval or token limits) | Deterministic 1,024–32,768 UTF-8 byte budgets with omission counts |
 
 </details>
 

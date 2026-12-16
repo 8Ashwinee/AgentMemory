@@ -44,3 +44,5 @@ agentmemory health --json
 Keep the loopback dashboard link private. The database and backups are plaintext. Retrieved content can be sent to the model configured in your agent. Optional semantic search uses a separate model download. No paid embedding service is required.
 
 [Git Intelligence](https://github.com/emirhannavdar/AgentMemory/blob/main/docs/git-history-intelligence.md) | [Installation](https://github.com/emirhannavdar/AgentMemory/blob/main/docs/agent-setup.md) | [Host validation](https://github.com/emirhannavdar/AgentMemory#supported-agents) | [Security](https://github.com/emirhannavdar/AgentMemory/blob/main/SECURITY.md) | [Issues](https://github.com/emirhannavdar/AgentMemory/issues)
+
+<!-- mcp-name: io.github.emirhannavdar/agentmemory -->
