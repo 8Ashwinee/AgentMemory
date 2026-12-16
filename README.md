@@ -44,9 +44,11 @@ In **Git Intelligence → Changes**, compare two scans made with the same settin
 
 ![File history from cache.py through services/cache.py to services/catalog.py](docs/assets/rc3-history.png)
 
-In **Packages**, select the catalog to see its four direct dependencies. Admin, mobile, web and checkout all depend on the catalog.
+In **Packages**, select `catalog`. The left side shows which apps and packages use it. The right side shows its four direct dependencies. On small screens, use the lists below the package selector.
 
-![The catalog package with four direct dependencies and four potentially affected dependents](docs/assets/rc3-packages.png)
+![Admin, mobile, web and checkout use catalog, which depends on pricing, cache, types and storage](docs/assets/rc3-packages.png)
+
+This screenshot shows the source checkout with the graph sizing fix. In the published RC3 package, use the dependency lists if the graph appears compressed.
 
 </details>
 
