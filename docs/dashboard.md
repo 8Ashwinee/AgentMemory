@@ -1,6 +1,6 @@
 # Dashboard and CLI guide
 
-These instructions cover RC4. The screenshots show an isolated example project with simulated activity.
+These instructions cover 0.1.0. The screenshots show an isolated example project with simulated activity.
 
 ## RC4 pre-change reviews
 

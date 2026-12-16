@@ -1,16 +1,16 @@
 # AgentMemory
 
-[![PyPI RC4](https://img.shields.io/badge/PyPI-0.1.0rc4-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc4/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc4/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
+[![PyPI stable](https://img.shields.io/badge/PyPI-0.1.0-147d68)](https://pypi.org/project/agentmemory-local/0.1.0/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **Help your coding agent check past decisions before editing a file.**
 
 Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
 
-[What’s new in RC4](#before-you-change-the-cache) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
+[Before you edit](#before-you-change-the-cache) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
 
 ## Before you change the cache
 
-**[RC4 is on PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc4/).** Imagine a new session suggests adding Redis to speed up the catalog. A teammate already tried that and reverted it after an offline worker failed. How would the agent know?
+**[0.1.0 is on PyPI](https://pypi.org/project/agentmemory-local/0.1.0/).** Imagine a new session suggests adding Redis to speed up the catalog. A teammate already tried that and reverted it after an offline worker failed. How would the agent know?
 
 1. **Get oriented.** After you scan the worktree, `git_onboarding` gives the agent a map of the project from the saved snapshot.
 2. **Check the files.** `git_preflight` can surface the reversal, a linked error and the test that imports the renamed module. Check the commit and the saved rationale before reintroducing Redis. A revert alone cannot explain why it happened.
@@ -79,7 +79,7 @@ In [eight controlled questions](docs/git-context-benchmark.md), 2,048 bytes per 
 Use Python 3.12+, Git and [uv](https://docs.astral.sh/uv/). Run these commands in a Git project with at least one commit. You can try the dashboard without an agent account. For an isolated test, use the [Redis walkthrough](docs/redis-walkthrough.md).
 
 ```sh
-uv tool install agentmemory-local==0.1.0rc4
+uv tool install agentmemory-local==0.1.0
 agentmemory doctor --mcp
 agentmemory git scan --dry-run
 agentmemory git scan --limit 200
@@ -116,11 +116,11 @@ The CLI, dashboard and MCP server share a local SQLite database. You choose what
 
 ## Install
 
-For the stable channel, use `uv tool install agentmemory-local` after the first stable release. Back up before upgrading.
+For the latest stable version, run `uv tool install agentmemory-local`. The examples pin 0.1.0 for reproducibility.
 
 **Python 3.12+ · Git · Windows, Linux and macOS**
 
-[PyPI RC4](https://pypi.org/project/agentmemory-local/0.1.0rc4/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4)
+[PyPI stable](https://pypi.org/project/agentmemory-local/0.1.0/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0)
 
 ### Connect an agent
 
@@ -131,11 +131,11 @@ agentmemory setup --client codex
 agentmemory doctor --mcp
 ```
 
-Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. RC4 exposes twelve MCP tools, including two read-only Git reports. Check the client separately by asking it to read a finding.
+Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. AgentMemory exposes twelve MCP tools, including two read-only Git reports. Check the client separately by asking it to read a finding.
 
 | Purpose | MCP tools |
 | --- | --- |
-| Review a project or proposed edit (RC4) | `git_onboarding`, `git_preflight` |
+| Review a project or proposed edit | `git_onboarding`, `git_preflight` |
 | Read a saved Git scan | `git_overview`, `git_findings`, `git_explain` |
 | Remember decisions | `memory_store`, `memory_get`, `memory_search` |
 | Reuse fixes | `error_store`, `error_search` |
@@ -145,8 +145,8 @@ Restart the client and approve the server if prompted. Open **Agents** to inspec
 
 ### Other install options
 
-- **pip** — Run `python -m pip install agentmemory-local==0.1.0rc4` in a dedicated virtual environment. Keep the environment installed.
-- **Upgrade from an earlier RC** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0rc4` if you used uv. Restart the client, check `agentmemory doctor --mcp` and refresh older Git scans once.
+- **pip** — Run `python -m pip install agentmemory-local==0.1.0` in a dedicated virtual environment. Keep the environment installed.
+- **Upgrade from a release candidate** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0` if you used uv. Restart the client, check `agentmemory doctor --mcp` and refresh older Git scans once.
 - **Agent-assisted source install** — Open your target project in a coding agent that can run local commands and send the prompt below. This installs the repository version, which may differ from the pinned package.
 
 ```text
@@ -157,7 +157,7 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 | Client | Setup option | Verified scope |
 | --- | --- | --- |
-| Codex | `--client codex` | RC4 handoff verified across two live Windows sessions. Package checks passed on Windows, Linux and macOS. |
+| Codex | `--client codex` | 0.1.0 handoff verified across two live Windows sessions. Package checks passed on Windows, Linux and macOS. |
 | Claude Code | `--client claude` | Configuration and stdio checked. Live sign-in test pending. |
 | Cursor | `--client cursor` | Workspace configuration and stdio checked. Live editor test pending. |
 

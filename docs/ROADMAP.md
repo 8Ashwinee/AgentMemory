@@ -1,10 +1,10 @@
 # Roadmap
 
-## From RC4 to 0.1.0
+## After 0.1.0
 
-[RC4](PROJECT_STATUS.md#rc4-release) shipped [pre-change reviews](preflight.md). Before a stable release, collect reproducible reports on setup, missing evidence and stale decisions. Prioritize data loss, cross-project leakage and incorrect evidence over feature requests. Recheck upgrades and restores against the final build. Track live client coverage separately in the [stable checklist](stable-release-checklist.md).
+[0.1.0 is available on PyPI](PROJECT_STATUS.md#stable-release-010). For 0.2.0, explore file-level change risk using cited commits, linked errors and reviewed decisions. Distinguish missing history from a low-risk result. Keep the report local and explain the evidence behind each recommendation.
 
-Future work includes architecture layers, wider branch scope and partial inversions. [Release checklist](rc4-checklist.md).
+Collect reproducible reports on setup, missing evidence and stale decisions. Prioritize data loss, cross-project leakage and incorrect evidence over feature requests. Future work includes architecture layers, wider branch scope and partial inversions.
 
 ## Git Intelligence contribution tracks
 

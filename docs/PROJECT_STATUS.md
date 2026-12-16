@@ -2,6 +2,21 @@
 
 Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
+## Stable release 0.1.0
+
+[PyPI](https://pypi.org/project/agentmemory-local/0.1.0/) · [Release and checksums](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0) · [TestPyPI](https://test.pypi.org/project/agentmemory-local/0.1.0/)
+
+Commit `ee509133af99b8adecbe0f5374186f289d454290` passed [Windows, Linux and macOS validation](https://github.com/emirhannavdar/AgentMemory/actions/runs/49791169042). Each platform ran 205 core tests and skipped ten optional tests. All 215 passed locally with Chromium and the local embedding model. Both distributions passed fresh installs. Downloads from [TestPyPI](https://github.com/emirhannavdar/AgentMemory/actions/runs/49793234798), GitHub and [PyPI](https://github.com/emirhannavdar/AgentMemory/actions/runs/49793581924) matched these SHA-256 digests.
+
+```text
+87d7a78346e90f0d506ca06df3ba3293e74605d06b0e4198b656fe5b5f7da8a5  agentmemory_local-0.1.0-py3-none-any.whl
+de5a749c5eec260c5d45966210c7a73249c9fc6287632a551e2b28152fe7b206  agentmemory_local-0.1.0.tar.gz
+```
+
+On Windows the validated wheel recovered RC4 decisions, revisions, search results and a checkpoint from both an upgraded database and an independent restore. Two live Codex sessions shared the decision, next step and error solution. A separate host probe checked changed evidence and clone isolation. Live Claude Code and Cursor handoffs remain unverified.
+
+A clean PyPI installation using uv passed. A direct pip attempt encountered a transfer error while resolving dependencies. In another environment pip installed 0.1.0 with dependencies preinstalled by uv. Both passed pip check, doctor with twelve tools and Git preflight.
+
 ## 0.1.0 preparation
 
 The [RC4 announcement](https://github.com/emirhannavdar/AgentMemory/discussions/61) had no independent reports at review. Open issues covered improvements and test coverage. The previous Windows backup failure passed after [refreshing CI](https://github.com/emirhannavdar/AgentMemory/pull/25). Dependabot alerts are enabled. The runtime audit found no known vulnerabilities across 50 packages on December 16, 2026.
