@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.1.0rc3 (candidate)
+
+- Show committed changes since a checkpoint in the dashboard, CLI and opt-in MCP resume.
+- Compare consecutive compatible Git scans and trace chains of exact file renames.
+- Map npm, pnpm and uv workspace members and local dependency hints.
+- Add a reproducible Git context benchmark and separate RC and stable publication gates.
+- Refresh existing Git scans once for the new cache format. Saved decisions remain available.
+
 ## v0.1.0rc2
 
 - Preview newly staged files with `git scan --uncommitted` before committing, even when the working copy has changed again.

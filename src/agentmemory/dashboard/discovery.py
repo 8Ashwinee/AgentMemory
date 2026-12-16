@@ -53,6 +53,17 @@ class Discovery:
             return dict(service.report(self.memory), notice=self.notice)
         if not isinstance(fields, dict):
             raise ValueError
+        if path == "/api/git/checkpoint":
+            from .session_changes import checkpoint_changes
+            return checkpoint_changes(self.memory, fields)
+        if path == "/api/git/compare" and not fields:
+            from ..git_intelligence.comparison import compare
+            return compare(self.memory)
+        if path == "/api/git/lineage" and set(fields) == {"path"} and isinstance(fields["path"], str) and fields["path"]:
+            data = service.report(self.memory, file=fields["path"])
+            if "lineage" not in data:
+                raise ValueError("Refresh the current scan.")
+            return {k: data[k] for k in ("lineage", "complete", "created", "stop") if k in data}
         if path == "/api/git/cancel" and not fields:
             self.cancel.set()
             return dict(state="cancelling")

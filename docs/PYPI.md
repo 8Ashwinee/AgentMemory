@@ -9,7 +9,7 @@ Linked worktrees share saved memory. Each worktree has its own Git scan. Indepen
 Use Python 3.12 or newer, Git and a persistent virtual environment.
 
 ```sh
-python -m pip install agentmemory-local==0.1.0rc2
+python -m pip install agentmemory-local==0.1.0rc3
 agentmemory doctor --mcp
 ```
 
@@ -21,6 +21,7 @@ Run the diagnostic and the following commands in the Git worktree you want to in
 agentmemory git scan --dry-run
 agentmemory git scan --limit 200
 agentmemory git findings --kind dependency
+agentmemory git packages
 agentmemory dashboard
 ```
 
@@ -32,7 +33,7 @@ Run `agentmemory setup --client codex` in the target worktree. Restart Codex and
 
 > Check the saved Git findings for Redis. Cite the commit and manifest if available. If there is no evidence, say so. Do not save a decision.
 
-To revisit a decision later, ask the agent to save a checkpoint and return its ID. Supply that ID in a fresh session.
+To revisit a decision later, ask the agent to save a checkpoint and return its ID. Supply that ID in a fresh session. Ask for changes since the checkpoint or run `agentmemory session changes --checkpoint-id CHECKPOINT_ID`. After another commit, repeat the same scan and run `agentmemory git compare`.
 
 ```sh
 agentmemory health --json

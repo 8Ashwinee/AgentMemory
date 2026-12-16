@@ -1,6 +1,8 @@
 # AgentMemory release runbook
 
-The maintainers control all repository changes, workflow dispatches, reviews and releases. The local build under `dist/v0.1.0rc2` is a rehearsal. **Only use the validated-pair artifact from the final main commit for publication.** Keep main at that revision through both index verifications. Do not upload local benchmark logs.
+The maintainers control all repository changes, workflow dispatches, reviews and releases. The local build under `dist/v0.1.0rc3` is a rehearsal. **Only use the validated-pair artifact from the final main commit for publication.** Keep main at that revision through both index verifications. Do not upload local benchmark logs.
+
+This procedure selects the rc channel throughout. For a final version use the [stable checklist](stable-release-checklist.md).
 
 ## 1. Prepare access once
 
@@ -25,7 +27,7 @@ From [Actions](https://github.com/emirhannavdar/AgentMemory/actions), run **Rele
 PowerShell equivalents follow. Replace the example variables with actual numeric run IDs from the Actions URLs. Stop on any failed command.
 
 ```powershell
-gh workflow run release-validation.yml --ref main
+gh workflow run release-validation.yml --ref main -f channel=rc
 gh run list --workflow release-validation.yml --limit 3
 $validation = Read-Host "Successful validation run ID"
 gh run watch $validation --exit-status
@@ -40,10 +42,10 @@ Use a synced checkout of that commit. Run a live handoff from a fresh Git worktr
 
 ## 4. Rehearse on TestPyPI
 
-Run **Publish TestPyPI RC** on main with the validation run ID. Wait for every job, including verification. The job compares the published metadata and downloaded bytes with the approved pair, then installs those files directly. Dependencies resolve from the standard package index. This avoids mixing test and production indexes.
+Run **Publish TestPyPI** on main with the validation run ID. Wait for every job, including verification. The job compares the published metadata and downloaded bytes with the approved pair, then installs those files directly. Dependencies resolve from the standard package index. This avoids mixing test and production indexes.
 
 ```powershell
-gh workflow run publish-testpypi.yml --ref main -f validation_run=$validation
+gh workflow run publish-testpypi.yml --ref main -f channel=rc -f validation_run=$validation
 gh run list --workflow publish-testpypi.yml --limit 3
 $testRun = Read-Host "TestPyPI run ID"
 gh run watch $testRun --exit-status
@@ -54,19 +56,19 @@ gh run watch $testRun --exit-status
 After the TestPyPI check and live Codex review pass, use the approved SHA and downloaded files. Keep the release marked as a pre-release. Review the release notes before submitting.
 
 ```powershell
-gh release create v0.1.0rc2 --target $sha --prerelease --title "AgentMemory v0.1.0rc2 — Git Intelligence for Coding Agents" --notes-file "$folder/RELEASE_NOTES.md" "$folder/agentmemory_local-0.1.0rc2-py3-none-any.whl" "$folder/agentmemory_local-0.1.0rc2.tar.gz" "$folder/SHA256SUMS"
+gh release create v0.1.0rc3 --target $sha --prerelease --title "AgentMemory v0.1.0rc3 — Git changes across sessions and workspaces" --notes-file "$folder/RELEASE_NOTES.md" "$folder/agentmemory_local-0.1.0rc3-py3-none-any.whl" "$folder/agentmemory_local-0.1.0rc3.tar.gz" "$folder/SHA256SUMS"
 ```
 
 ## 6. Publish the identical pair to PyPI
 
-Only the manual **Publish PyPI RC** workflow requests production publishing permission. It verifies both successful run IDs, checks that the public pre-release tag resolves to the same commit, compares all three GitHub assets, and repeats the TestPyPI checks before the OIDC upload. Verification then downloads and checks the production files.
+Only the manual **Publish PyPI** workflow requests production publishing permission. It verifies both successful run IDs, checks that the public pre-release tag resolves to the same commit, compares all three GitHub assets, and repeats the TestPyPI checks before the OIDC upload. Verification then downloads and checks the production files.
 
 ```powershell
-gh workflow run publish-pypi.yml --ref main -f validation_run=$validation -f test_run=$testRun
+gh workflow run publish-pypi.yml --ref main -f channel=rc -f validation_run=$validation -f test_run=$testRun
 gh run list --workflow publish-pypi.yml --limit 3
 ```
 
-Wait for the final verification job. Record both index URLs, the tag, commit, workflow URLs, platform results and checksums. Confirm installation in a fresh environment with `python -m pip install agentmemory-local==0.1.0rc2` and `agentmemory doctor --mcp` in a Git project.
+Wait for the final verification job. Record both index URLs, the tag, commit, workflow URLs, platform results and checksums. Confirm installation in a fresh environment with `python -m pip install agentmemory-local==0.1.0rc3` and `agentmemory doctor --mcp` in a Git project.
 
 ## Failure recovery
 

@@ -33,7 +33,7 @@ with LocalServer(Dashboard(Path.cwd(), "package-probe", Path(os.environ["AGENTME
     thread = Thread(target=http.serve_forever, daemon=True)
     thread.start()
     try:
-        for route in ("/", "/plugins.js", "/health.js", "/dashboard.css"):
+        for route in ("/", "/packages.js", "/file-history.js", "/git-comparison.js", "/session-changes.js", "/package-graph.js", "/plugins.js", "/health.js", "/dashboard.css"):
             with urlopen(f"http://{http.host}{route}", timeout=5) as response:
                 assert response.status == 200 and response.read()
     finally:
@@ -76,6 +76,9 @@ async def verify():
         receipt = await call("session_checkpoint", request_key="preview-artifact", objective="Verify installed package",
                              remaining=["Review release evidence"], decision_ids=[1])
         resumed = await call("session_resume", checkpoint_id=receipt["checkpoint_id"])
+        assert "changes" not in resumed
+        delta = await call("session_resume", checkpoint_id=receipt["checkpoint_id"], include_changes=True)
+        assert delta["changes"]["commit_count"] == 0, delta
         assert resumed["checkpoint"]["remaining"] == ["Review release evidence"], resumed
         assert [item["decision_id"] for item in resumed["decisions"]] == [1], resumed
         print(f"{platform.system()} {platform.release()}, Python {platform.python_version()}, "
@@ -165,6 +168,8 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         run(["git", "add", "pending.py"], project, env)
         (project / "pending.py").write_bytes(b"import sqlite3")
         run([cli, "git", "scan", "--json"], project, env)
+        assert json.loads(run([cli, "git", "packages", "--json"], project, env))["packages"]
+        assert json.loads(run([cli, "git", "compare", "--json"], project, env))["state"] == "no_baseline"
         preview = json.loads(run([cli, "git", "scan", "--uncommitted", "--json"], project, env))
         staged = [item for item in preview["items"] if item["path"] == "pending.py"]
         assert len(staged) == 1 and staged[0]["change"] == "Staged addition", preview

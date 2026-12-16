@@ -24,6 +24,11 @@ from .schedule import configure, run_due, status
 
 ASSETS = {
     "/discovery.js": ("discovery.js", "text/javascript"),
+    "/session-changes.js": ("session-changes.js", "text/javascript"),
+    "/git-comparison.js": ("git-comparison.js", "text/javascript"),
+    "/file-history.js": ("file-history.js", "text/javascript"),
+    "/package-graph.js": ("package-graph.js", "text/javascript"),
+    "/packages.js": ("packages.js", "text/javascript"),
     "/findings.js": ("findings.js", "text/javascript"),
     "/discovery.css": ("discovery.css", "text/css"),
     "/agents.js": ("agents.js", "text/javascript"),

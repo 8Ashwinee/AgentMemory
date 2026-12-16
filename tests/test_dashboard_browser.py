@@ -228,13 +228,14 @@ def test_copy_checkpoint_and_health_filters(browser_page):
     page.context.grant_permissions(["clipboard-write", "clipboard-read"])
     page.click(".resume")
     assert page.inner_text("#dialogTitle") == "Review access"
+    page.wait_for_selector("#detail .gitDelta")
     checkpoint = page.locator("h3:text-is('Checkpoint ID') + p").inner_text()
     page.keyboard.press("Escape")
     assert page.locator(".resume").evaluate("el => document.activeElement === el")
     page.click(".handoff .copyPrompt")
     page.wait_for_selector("#toast:text('Resume prompt copied')")
     prompt = page.evaluate("navigator.clipboard.readText()")
-    assert checkpoint in prompt and "session_resume" in prompt
+    assert checkpoint in prompt and "session_resume" in prompt and "include_changes=true" in prompt
     assert "Recheck scope" not in prompt and page.url.split("#")[1].split("?")[0] not in prompt
     page.click("#health")
     page.select_option(".healthSummary select", "review")

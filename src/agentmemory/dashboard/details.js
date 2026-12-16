@@ -29,7 +29,7 @@ async function inspect(item) {
       const notes = checkpoint.notes;
       section("Checkpoint " + (item.checkpoints.length - index), notes.objective);
       section("Checkpoint ID", checkpoint.id);
-      detail.append(resumeButton(checkpoint));
+      detail.append(resumeButton(checkpoint), checkpointChanges(checkpoint, index === 0));
       section("Completed", notes.completed.join("\n"));
       section("Next steps", notes.remaining.join("\n"));
       section("Blockers", notes.blockers.join("\n"));

@@ -11,6 +11,8 @@ from .._mcp.database import _write_database
 from ..database.store import register_git_project
 from .reader import ScanError
 
+from . import snapshots
+
 VERSION = 1
 
 
@@ -19,6 +21,7 @@ def digest(*parts):
 
 
 def initialize(db):
+    snapshots.initialize(db)
     db.execute("""CREATE TABLE IF NOT EXISTS git_scan (
         project TEXT, checkout TEXT, info TEXT NOT NULL, PRIMARY KEY(project, checkout))""")
     db.execute("""CREATE TABLE IF NOT EXISTS git_finding (
@@ -90,13 +93,14 @@ def save(db, project, values, token):
         )
 
 
-def publish(db, project, token, checkout, summary, rows, validate):
+def publish(db, project, token, checkout, summary, rows, validate, chains):
     with db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute(
             "SELECT 1 FROM git_lease WHERE project=? AND token=?", (project, token)
         ).fetchone():
             raise ScanError("Scan expired.")
+        snapshots.rotate(db, project, checkout, previous(db, project, checkout), summary, chains)
         db.execute("DELETE FROM git_finding WHERE project=? AND checkout=?", (project, checkout))
         db.executemany(
             "INSERT INTO git_finding VALUES (?,?,?,?)",

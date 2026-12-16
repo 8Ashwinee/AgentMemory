@@ -29,11 +29,11 @@ def register_git_tools(server, memory, check_binding):
         return query(byte_budget)
 
     @server.tool(annotations=readonly)
-    def git_findings(kind: str, byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET) -> dict[str, Any]:
-        """Read observations by kind, e.g. manifest, dependency, fix, revert, pair or test."""
+    def git_findings(kind: str, byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET, package: str = "") -> dict[str, Any]:
+        """Read observations by kind, e.g. manifest, dependency, package, package_edge, unresolved or revert. Filter by package directory."""
         if not kind or len(kind) > 48:
             raise ToolError("Choose a finding kind.")
-        return query(byte_budget, kind=kind)
+        return query(byte_budget, kind=kind, package=package)
 
     @server.tool(annotations=readonly)
     def git_explain(file: str, byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET) -> dict[str, Any]:

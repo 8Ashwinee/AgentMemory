@@ -1,11 +1,20 @@
-name: Publish TestPyPI RC
+name: Publish TestPyPI
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: Must match the version in pyproject.toml
+        type: choice
+        default: rc
+        required: true
+        options: [rc, stable]
       validation_run:
         description: Successful Release validation run ID from the current main commit
         type: string
         required: true
+
+env:
+  RELEASE_CHANNEL: ${{ inputs.channel }}
 
 permissions:
   actions: read

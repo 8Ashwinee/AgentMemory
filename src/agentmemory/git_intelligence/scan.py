@@ -5,9 +5,11 @@ from time import time
 
 from ..evidence import current_checkout
 from ..project import ProjectResolutionError, run_git
-from . import cache
+from . import cache, lineage, snapshots
 from .history import MANIFESTS, read_batch, timeline, window
 from .reader import Reader, ScanError, allowed, safe
+from .workspaces.discovery import nearest
+from .workspaces.graph import emit_graph
 from .source import analyze, code_map, parser
 
 
@@ -57,7 +59,7 @@ def records_for(reader, db, project, listing, prefix, exclude, shallow, token):
     keys = {}
     changes = 0
     for oid, parents, date in listing:
-        key = cache.digest(cache.VERSION, prefix, exclude, oid, parents, shallow)
+        key = cache.digest(snapshots.FORMAT, prefix, exclude, oid, parents, shallow)
         keys[oid] = key
         value = cache.get(db, project, key)
         records[oid] = dict(parents=parents, date=date)
@@ -93,7 +95,7 @@ def source_facts(reader, db, project, tree, records, token):
     pending, facts = {}, {}
     for path, blob in dict.fromkeys(jobs):
         analyzer = parser(path)
-        key = cache.digest(cache.VERSION, blob, analyzer.__name__ if analyzer else "inventory")
+        key = cache.digest(snapshots.FORMAT, blob, analyzer.__name__ if analyzer else "inventory")
         fact = cache.get(db, project, key)
         if fact is None:
             pending.setdefault(blob, {})[path] = key
@@ -134,7 +136,7 @@ def scan(memory, *, cancel=None, **kwargs):
     with cache.lease(memory) as (db, project, token):
         listing = window(reader, head, config["limit"])
         shallow = reader.git("rev-parse", "--is-shallow-repository").strip() == b"true"
-        signature = cache.digest(cache.VERSION, config, listing, shallow)
+        signature = cache.digest(snapshots.FORMAT, config, listing, shallow)
         last = cache.previous(db, project, slot)
 
         def validate():
@@ -176,10 +178,17 @@ def scan(memory, *, cancel=None, **kwargs):
             )
 
         code_map(tree, facts, emit, manifests)
+        emit_graph(tree, facts, emit)
         excluded = timeline(records, manifests, tree, emit, reader.gaps, shallow)
         if shallow:
             reader.gaps.add("Shallow history")
+        roots = {r["package"] for r in rows.values() if r["kind"] == "package"}
+        for row in rows.values():
+            if row["path"] and "package" not in row:
+                row["package"] = nearest(row["path"], roots)
+        chains = lineage.build(tree, records, shallow)
         summary = dict(
+            format=snapshots.FORMAT,
             head=head,
             branch=branch,
             commits=len(listing),
@@ -194,5 +203,5 @@ def scan(memory, *, cancel=None, **kwargs):
             state="partial" if reader.gaps else "current",
         )
         validate()
-        cache.publish(db, project, token, slot, summary, rows, validate)
+        cache.publish(db, project, token, slot, summary, rows, validate, chains)
         return summary

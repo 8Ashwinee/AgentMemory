@@ -43,7 +43,7 @@ async function showDiscovery() {
       if (route === "local") {
         live.textContent = "";
         openPanel("Uncommitted");
-        detail.append(element("p","Temporary comparison against HEAD. New paths outside HEAD are omitted. Line endings count."));
+        detail.append(element("p","Temporary comparison against HEAD. New staged files use index content. Existing paths use working files. Untracked paths are omitted. Line endings count."));
         detail.append(element("pre",JSON.stringify(result,null,2),"gitEvidence"));
       } else render();
     } catch (error) { live.textContent = error.message; }

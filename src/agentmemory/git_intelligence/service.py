@@ -14,7 +14,7 @@ from ..storage import (
     get_decision,
     get_decision_evidence,
 )
-from . import cache
+from . import cache, lineage, snapshots
 from .reader import ScanError, allowed
 from .scan import context
 from .scan import scan as scan
@@ -40,13 +40,17 @@ def status(memory):
                 branch=branch,
                 message="Run agentmemory git scan from this worktree using the same database.",
             )
-        if last["head"] != checkout.commit:
+        if last.get("format") != snapshots.FORMAT:
+            last.update(state="stale", message="Refresh this older scan for the current analysis format.")
+        elif last["head"] != checkout.commit:
             last.update(state="stale", message="HEAD changed. Refresh before using the findings.")
         size = sum(
             db.execute(
                 f"SELECT coalesce(sum(length({col})),0) FROM {table} WHERE project=?", (project,)
             ).fetchone()[0]
-            for table, col in (("git_finding", "item"), ("git_scan", "info"), ("git_batch", "value"))
+            for table, col in (("git_finding", "item"), ("git_scan", "info"), ("git_batch", "value"),
+                               ("git_previous_scan","info"), ("git_previous_finding","item"), ("git_lineage","item"))
+            if cache.exists(db, table)
         )
         return dict(last, branch=branch, checkout=checkout.commit, payload_bytes=size)
 
@@ -65,7 +69,9 @@ def _confirmed(db, project, record, checkout):
     return result.model_dump(exclude_none=True)
 
 
-def report(memory, *, file="", kind="", agents=False):
+def report(memory, *, file="", kind="", agents=False, package=""):
+    if package and package != "." and not allowed(package):
+        raise ScanError("Use a relative package directory.")
     if file and not allowed(file):
         raise ScanError("Use a repository-relative file path.")
     info = status(memory)
@@ -87,10 +93,14 @@ def report(memory, *, file="", kind="", agents=False):
             WHERE f.project=? AND f.checkout=? ORDER BY f.rowid""",
             (project, slot),
         )
+        if file:
+            result.update(lineage.lookup(db, project, slot, file))
         verified = {}
         for raw, state, decision, error in rows:
             item = json.loads(raw)
             if file and file not in (item["path"], item.get("previous"), item.get("other")):
+                continue
+            if package and item.get("package") != package:
                 continue
             if kind and item["kind"] != kind:
                 continue
@@ -108,7 +118,7 @@ def report(memory, *, file="", kind="", agents=False):
                 item.update(error=error)
             result["items"].append(item)
         # Previously accepted decisions remain independent when their source blob changes.
-        if not kind:
+        if not kind and not package:
             for key, record in db.execute(
                 """SELECT key,decision FROM git_review
                     WHERE project=? AND decision IS NOT NULL AND NOT EXISTS
@@ -218,7 +228,7 @@ def clear(memory):
         with _write_database(memory.database, create_parent=False) as db:
             project = _project(db, memory)
             if cache.exists(db):
-                for table in ("git_lease", "git_review", "git_batch", "git_finding", "git_scan"):
+                for table in (*snapshots.TABLES, "git_lease", "git_review", "git_batch", "git_finding", "git_scan"):
                     db.execute(f"DELETE FROM {table} WHERE project=?", (project,))
     return dict(
         state="cleared", message="Project scans cleared across worktrees. Saved records and backups remain."

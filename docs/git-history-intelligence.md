@@ -4,6 +4,55 @@
 
 [Recreate the Redis revert](redis-walkthrough.md) · [Watch the RC2 demo](assets/git-intelligence.mp4)
 
+## RC3 workflows
+
+Back up your SQLite database before upgrading. Refresh a pre-RC3 scan once to populate the new cache. This keeps your decisions. Use the same database and worktree throughout.
+
+### Resume a checkpoint
+
+```sh
+agentmemory session changes --checkpoint-id CHECKPOINT_ID --limit 20 --json
+agentmemory session changes --session-id SESSION_ID
+```
+
+Choose one ID. The second form checks the latest checkpoint in that session. The dashboard checks the selected checkpoint automatically. [MCP clients](MCP.md#rc3-optional-git-context) opt in with `include_changes`. No saved scan is required.
+
+The result counts commits and net changes between the saved commit and HEAD. Uncommitted edits and changes reverted within the interval do not appear in the net file list. Affected IDs reference active decisions with evidence at those paths, including either side of a detected rename. Recheck current evidence before deciding whether the text is stale. The limit applies separately to paths and IDs (1–100, default 20).
+
+A missing commit, divergent branch, shallow history or comparison limit can prevent verification. Review state, gaps and truncation before concluding nothing changed. Named projects have no Git history.
+
+### Compare discovery scans
+
+Run `agentmemory git scan --limit 200`, make a commit in the target project and repeat the same scan. Open **Changes** or run the following commands.
+
+```sh
+agentmemory git compare --json
+agentmemory git compare --kind dependency
+agentmemory git explain --file src/cache.py --json
+```
+
+Only the current and previous compatible snapshots are kept per worktree. Changing the path prefix, exclusion, history limit or quick mode resets the comparison. A cache hit reuses the existing baseline. Refresh a stale snapshot first. Clearing discovery removes the baseline and saved lineage as well.
+
+Historical entries entering or leaving the window describe coverage. A partial scan labels unmatched observations as newly observed or unconfirmed. A dependency removal needs its own evidence.
+
+File explanations follow exact Git renames with equal blobs, newest first, up to 100 moves. The chain stops at creation, so reusing a deleted name starts a new chain. Ordinary findings matching a path can still include earlier uses of that name. Check `complete` and `stop`. Merges, exclusions, missing data, shallow roots, ambiguous changes and the scan window can end a chain early. Small MCP budgets can omit hops.
+
+### Review a workspace
+
+```sh
+agentmemory git packages
+agentmemory git dependencies --package apps/web --json
+agentmemory git findings --package apps/web
+```
+
+Use a scanned relative directory or `.` for the root. Open **Packages** for direct dependencies and dependents. Packages do not split the project database. The map reads committed manifests without running package managers or project scripts.
+
+- npm reads package.json workspaces in list or packages form.
+- pnpm reads pnpm-workspace.yaml package patterns with exclusions. Bounded parsing rejects anchors and custom tags.
+- uv reads pyproject.toml workspace members, exclusions and workspace source declarations.
+
+An explicit workspace reference is observed. A unique same-workspace name match can be inferred. Missing explicit targets, ambiguous names and self references remain unresolved. These static links cannot verify the installed version, runtime imports or complete lockfile resolution. Restricted scans and unsupported patterns may hide members.
+
 ## First scan
 
 ```sh

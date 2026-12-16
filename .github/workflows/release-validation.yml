@@ -1,6 +1,16 @@
 name: Release validation
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Must match the version in pyproject.toml
+        type: choice
+        default: rc
+        required: true
+        options: [rc, stable]
+
+env:
+  RELEASE_CHANNEL: ${{ inputs.channel }}
 
 permissions:
   contents: read

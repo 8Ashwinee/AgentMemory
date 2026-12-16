@@ -6,8 +6,8 @@ from .._mcp.context_budget import measurement
 from .service import report
 
 
-def summary(memory, *, budget, file="", kind=""):
-    data = report(memory, file=file, kind=kind, agents=True)
+def summary(memory, *, budget, file="", kind="", package=""):
+    data = report(memory, file=file, kind=kind, agents=True, package=package)
     rows = data.pop("items")
     result = {k: data[k] for k in ("head", "state", "message", "commits", "gaps") if k in data}
     result.update(
@@ -16,11 +16,20 @@ def summary(memory, *, budget, file="", kind=""):
         items=[],
         omitted=len(rows),
     )
+    if file and "lineage" in data:
+        result.update(complete=data["complete"], lineage=[], stop=data["stop"])
+        for hop in data["lineage"]:
+            result["lineage"].append(hop)
+            if len(json.dumps(result, ensure_ascii=False, indent=2).encode()) > budget - 235:
+                result["lineage"].pop()
+                result.update(complete=False, stop="byte budget")
+                break
     config = data.get("config", {})
     result["scope"] = dict(
         quick=config.get("quick", False), narrowed=bool(config.get("prefix") or config.get("exclude"))
     )
     order = {
+        "package": 0,
         "manifest": 0,
         "module": 1,
         "test": 2,
@@ -39,6 +48,11 @@ def summary(memory, *, budget, file="", kind=""):
     def size(obj):
         return len(json.dumps(obj, ensure_ascii=False, indent=2).encode())
 
+    if not file and not kind:
+        packages = [r for r in rows if r["kind"] == "package"]
+        result.update(package_count=len(packages), workspace_count=len({
+            (r["ecosystem"], r["workspace"]) for r in packages if r["manager"] != "standalone"
+        }))
     current = measurement.get()
     if current is not None:
         current.before_bytes = size(result) + sum(size(r) for r in rows)
