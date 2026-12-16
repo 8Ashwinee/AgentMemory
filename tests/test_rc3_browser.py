@@ -12,7 +12,14 @@ def test_package_graph_history_and_changes(browser_page, tmp_path):
     page.click('button:text("Discover this project")')
     page.click('button:text("Scan project")')
     page.click('button:text-is("Packages")', timeout=40000)
-    page.wait_for_selector(".packagePanel svg")
+    graph = page.locator(".packagePanel svg")
+    graph.wait_for()
+    for width in (1280, 900):
+        page.set_viewport_size({"width": width, "height": 810})
+        box = graph.bounding_box()
+        assert box and box["width"] > 400
+        assert abs(box["height"] - box["width"] * 214 / 800) < 1, box
+    page.set_viewport_size({"width": 1280, "height": 810})
     page.locator(".packagePanel button").first.focus()
     page.keyboard.press("Enter")
     assert "ui/package.json" in page.inner_text(".packagePanel")
@@ -28,6 +35,8 @@ def test_package_graph_history_and_changes(browser_page, tmp_path):
     page.click('button:text-is("Changes")')
     page.wait_for_selector(".gitDelta:has-text('ui/file.py')", timeout=20000)
     page.click('button:text-is("Packages")')
+    assert graph.is_hidden()
+    assert page.locator(".packagePanel button").first.is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.click('button:text-is("Code map")')
     page.get_by_label("All packages").select_option("ui")

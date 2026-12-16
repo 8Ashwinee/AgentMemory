@@ -11,7 +11,8 @@
 .gitEvidence {white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.6 var(--mono); max-height:34vh; overflow:auto}
 .gitDelta,.packagePanel {min-width:0; overflow-wrap:anywhere; border-block-start:1px solid var(--line); padding-block:14px}
 .gitExtras select,.discovery .actions select {max-width:100%; min-width:0}
-.packagePanel svg {display:block; width:100%; max-width:850px; margin:auto; color:var(--accent)}
+.packagePanel svg {display:block; width:100%; height:auto; max-width:850px; margin:auto; color:var(--accent)}
+.packagePanel svg text {stroke:none}
 .packagePanel button {display:block; margin-block:8px; overflow-wrap:anywhere; white-space:normal; max-width:100%; text-align:left}
 .gitDelta summary {cursor:pointer; color:var(--accent)}
 .gitDelta summary:focus-visible {outline:2px solid var(--accent)}
