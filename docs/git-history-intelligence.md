@@ -2,6 +2,8 @@
 
 **Requires AgentMemory 0.1.0rc2 or newer.** RC1 does not include these commands. Run from the target worktree with the installed CLI, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
 
+[Recreate the Redis revert](redis-walkthrough.md) · [Watch the RC2 demo](assets/git-intelligence.mp4)
+
 ## First scan
 
 ```sh

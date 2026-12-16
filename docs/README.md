@@ -5,7 +5,7 @@ Codex preview guides and research. Architectural proposals describe the original
 ## Project management
 
 - [Dashboard and CLI guide](dashboard.md)
-- [Git History Intelligence](git-history-intelligence.md)
+- [Git History Intelligence](git-history-intelligence.md) · [Hands-on Redis example](redis-walkthrough.md)
 - [Launch copy and project artwork](launch.md)
 
 - [Memory health](memory-health.md)
@@ -17,7 +17,7 @@ Codex preview guides and research. Architectural proposals describe the original
 - [Local installation diagnostics](diagnostics.md)
 - [CI and clean installation checks](ci.md)
 - [Remove AgentMemory from a project](uninstall.md)
-- [Codex source preview release checklist](preview-release.md)
+- [Release evidence and host checks](preview-release.md)
 - [Release validation and Trusted Publishing](publishing.md)
 - [Decision revisions, archiving and deletion](decision-revisions.md)
 - [Decision conflict review](decision-conflicts.md)

@@ -1,12 +1,20 @@
-# Codex source preview release checklist
+# Release evidence and host checks
 
-## Local working-tree candidate
+## Published RC2
 
-The planned tag is `v0.1.0rc2` and the package version is `0.1.0rc2`. Follow the [release runbook](publishing.md) and [release notes](RELEASE_NOTES.md). The authoritative pair comes from one successful release validation run on the final main commit. Local rehearsal hashes identify only the local build.
+[GitHub pre-release](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc2) · [PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc2/) · [Release runbook](publishing.md)
 
-- [ ] Verify final committed sources and their package hashes on Windows, Linux and macOS.
-- [ ] Repeat an authenticated Codex handoff from the approved revision and review the support matrix.
-- [ ] Obtain explicit maintainer authorization before creating any tag or release.
+The release uses commit [05987a2](https://github.com/emirhannavdar/AgentMemory/commit/05987a25f48d8b007e9a3efa2f20ec8cf748dc1b). Compare downloads with the SHA-256 values below.
+
+| File | SHA-256 |
+| --- | --- |
+| `agentmemory_local-0.1.0rc2-py3-none-any.whl` | `1262ec2dc635b3ccf59701c3efc0286205c4fa60331b53912c97cc5fe4b1b6e5` |
+| `agentmemory_local-0.1.0rc2.tar.gz` | `71c63b727e0c0df826f18e2bdd478ec9263d25867dee5650792770b793c105fc` |
+
+- [x] [Validate one pair on Windows, Linux and macOS](https://github.com/emirhannavdar/AgentMemory/actions/runs/49728251857).
+- [x] Verify the [TestPyPI rehearsal](https://github.com/emirhannavdar/AgentMemory/actions/runs/49729226895) and [production upload](https://github.com/emirhannavdar/AgentMemory/actions/runs/49729785261).
+- [x] Check the installed CLI, dashboard assets, Git tools, MCP checkpoint and resume with local test clients.
+- [ ] Repeat the authenticated Codex handoff on RC2. Live Claude Code and Cursor handoffs also remain open.
 
 ## Earlier preview checklist
 

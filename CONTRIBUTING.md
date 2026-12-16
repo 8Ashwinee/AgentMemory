@@ -4,9 +4,41 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md). Report sensitive issues
 
 ## First contributions
 
-- Add a synthetic [plugin example](docs/plugins.md) with both matching and nonmatching records.
-- Extend the [health benchmark](docs/memory-health.md) with a multilingual fixture and known similar pairs.
-- Test keyboard navigation in the dashboard and document reproducible accessibility issues.
+Choose a small task, check for an existing pull request and comment on the issue with your approach. For example, [#31](https://github.com/emirhannavdar/AgentMemory/issues/31) asks for CLI help examples.
+
+1. [Fork AgentMemory](https://github.com/emirhannavdar/AgentMemory/fork) into your own account. Replace `YOUR-USERNAME` below with your GitHub handle.
+2. Clone your fork and create a branch.
+
+```sh
+git clone https://github.com/YOUR-USERNAME/AgentMemory.git
+cd AgentMemory
+git switch -c docs/setup-help
+uv sync --locked --python 3.12
+```
+
+3. Make one focused change and run the checks in [Development](#development). For Git discovery, start with `uv run pytest tests/test_git_discovery.py -q`.
+4. Inspect `git status --short`. Stage only intended files. For tracked edits use `git add -p`. Review with `git diff --cached`, then commit and push.
+
+```sh
+git commit -m "docs: add worktree examples to setup help"
+git push -u origin docs/setup-help
+```
+
+5. Open a pull request from your branch to `emirhannavdar/AgentMemory:main`. Include a before/after example, test results and the issue number. Use `Closes #31` only if the change meets all its criteria. For UI work, use synthetic data and crop out the dashboard URL.
+
+## Contribution map
+
+Check the [live issue list](https://github.com/emirhannavdar/AgentMemory/issues) for availability. These effort estimates are suggestions.
+
+| Effort | Area | Tasks |
+| --- | --- | --- |
+| First change | Docs and plugins | [Record a first decision](https://github.com/emirhannavdar/AgentMemory/issues/29) · [TODO rule](https://github.com/emirhannavdar/AgentMemory/issues/30) · [CLI examples](https://github.com/emirhannavdar/AgentMemory/issues/31) |
+| First change | Tests and UI | [Client registrations](https://github.com/emirhannavdar/AgentMemory/issues/32) · [File threshold](https://github.com/emirhannavdar/AgentMemory/issues/40) · [Copy path](https://github.com/emirhannavdar/AgentMemory/issues/41) |
+| Intermediate | Search and quality | [Result limit](https://github.com/emirhannavdar/AgentMemory/issues/33) · [Multilingual pairs](https://github.com/emirhannavdar/AgentMemory/issues/34) · [Citation retention](https://github.com/emirhannavdar/AgentMemory/issues/36) |
+| Intermediate | Git parsers | [Python entry points](https://github.com/emirhannavdar/AgentMemory/issues/42) · [JavaScript dependency groups](https://github.com/emirhannavdar/AgentMemory/issues/43) · [Coverage counts](https://github.com/emirhannavdar/AgentMemory/issues/44) |
+| Advanced | History and sessions | [Rename chains](https://github.com/emirhannavdar/AgentMemory/issues/37) · [History rewrites](https://github.com/emirhannavdar/AgentMemory/issues/45) · [Checkpoint deltas](https://github.com/emirhannavdar/AgentMemory/issues/47) · [Scan comparison](https://github.com/emirhannavdar/AgentMemory/issues/49) |
+
+For [#39](https://github.com/emirhannavdar/AgentMemory/issues/39), try the [Redis walkthrough](docs/redis-walkthrough.md) on another OS and report any differences. If you prefer feedback to a code change, [share a sanitized example](https://github.com/emirhannavdar/AgentMemory/discussions/52).
 
 ## Development
 
