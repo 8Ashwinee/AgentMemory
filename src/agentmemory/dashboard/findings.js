@@ -48,6 +48,7 @@ function gitFindings(info) {
     for (const button of tabs.children) button.setAttribute("aria-pressed",String(button.textContent===page));
     content.replaceChildren();
     if (page==="Pre-change Review") return preflightPanel(content,items);
+    if (page==="Architecture") return architecturePanel(content,items);
     if (page==="Hotspots" || page==="Decisions") return evidencePanel(content,page.toLowerCase());
     if (page === "Changes" || page === "Packages") {
       const host = element("section", "", "gitExtras");
@@ -114,6 +115,6 @@ function gitFindings(info) {
     filters.oninput = ()=>draw();
     draw();
   }
-  for (const page of ["Overview","Pre-change Review","Timeline","Changes","Code map","Packages","Hotspots","Decisions","Review"]) tabs.append(gitButton(page,()=>display(page)));
+  for (const page of ["Overview","Pre-change Review","Architecture","Timeline","Changes","Code map","Packages","Hotspots","Decisions","Review"]) tabs.append(gitButton(page,()=>display(page)));
   display("Overview");
 }

@@ -6,7 +6,7 @@
 
 ## RC4 pre-change reviews
 
-[Preflight and onboarding](preflight.md) reuse the saved scan. Refresh RC3 caches once. Query possible inverse changes with `agentmemory git findings --kind inverse`. An exact reversal is a historical observation with an inferred relationship. Only human review can promote it to a decision.
+[Preflight and onboarding](preflight.md) reuse the saved scan. Refresh RC3 caches once. Query possible inverse changes with `agentmemory git findings --kind inverse`. An exact reversal is a historical observation with an inferred relationship. Only human review can promote it to a decision. Source checkouts after 0.1.0 also add read-only [Git Architecture](git-architecture.md) reports (`git architecture` and `git_architecture`) over the same saved scan.
 
 ## RC3 workflows
 

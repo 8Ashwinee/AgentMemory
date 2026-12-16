@@ -2,7 +2,7 @@
 
 Codex preview guides and research. Architectural proposals describe the original design process.
 
-[Pre-change reviews](preflight.md) · [Evidence benchmark](preflight-benchmark.md) · [RC4 checklist](rc4-checklist.md)
+[Pre-change reviews](preflight.md) · [Git Architecture](git-architecture.md) · [Evidence benchmark](preflight-benchmark.md) · [RC4 checklist](rc4-checklist.md)
 
 ## Project management
 
@@ -59,3 +59,6 @@ Codex preview guides and research. Architectural proposals describe the original
 - [0008 · FTS5-first scoped retrieval](decisions/0008-search-strategy.md)
 - [0009 · Explicit capture and local trust boundaries](decisions/0009-security-and-privacy.md)
 - [0010 · Evidence-aware cross-agent handoff MVP](decisions/0010-mvp-scope.md)
+- [0011 · Separate project discovery from confirmed memory](decisions/0011-git-discovery.md)
+- [0012 · Review changes from a saved scan](decisions/0012-preflight.md)
+- [0013 · Read-only architecture map from saved scans](decisions/0013-git-architecture.md)

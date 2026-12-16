@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add read-only Git Architecture analysis (`git architecture`, `git_architecture` MCP tool and **Git Intelligence → Architecture** dashboard tab) covering Python modules, Python/JS/TS workspace packages, directed cycles, entry points, unresolved links and topology-based layer inference.
 - Add read-only historical risk analysis via `git risk`, the dashboard and opt-in `git_preflight` reports. Unknown coverage stays explicit.
 
 ## v0.1.0

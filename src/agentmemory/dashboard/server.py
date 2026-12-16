@@ -31,6 +31,7 @@ ASSETS = {
     "/packages.js": ("packages.js", "text/javascript"),
     "/findings.js": ("findings.js", "text/javascript"),
     "/git-analysis.js": ("git-analysis.js", "text/javascript"),
+    "/architecture.js": ("architecture.js", "text/javascript"),
     "/git-decisions.js": ("git-decisions.js", "text/javascript"),
     "/preflight.js": ("preflight.js", "text/javascript"),
     "/git-analysis.css": ("git-analysis.css", "text/css"),

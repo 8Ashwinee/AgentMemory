@@ -34,6 +34,12 @@ Before changing a file, check for earlier reversals, repeated fixes and unresolv
 
 This feature is available from source after 0.1.0. [Try the CLI, dashboard or MCP workflow](docs/preflight.md#historical-risk-analysis).
 
+### Architecture overview (source checkout)
+
+Inspect directed package and module dependencies, dependency cycles, entry points, unresolved imports and conservatively inferred layers from your saved scan. Run `agentmemory git architecture --json` (or `--package <dir>`), open **Git Intelligence → Architecture**, or call the read-only `git_architecture` MCP tool. Ambiguous, cyclic and isolated modules stay `unclassified` instead of guessing from directory names.
+
+This feature is available from source after 0.1.0. [Architecture guide](docs/git-architecture.md).
+
 ## Why did we remove Redis?
 
 Imagine joining a project and asking your agent to add caching. It finds Redis in the Git log. Should it bring Redis back?
@@ -137,11 +143,11 @@ agentmemory setup --client codex
 agentmemory doctor --mcp
 ```
 
-Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. AgentMemory exposes twelve MCP tools, including two read-only Git reports. Check the client separately by asking it to read a finding.
+Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. Published 0.1.0 exposes twelve MCP tools; the source checkout after 0.1.0 adds read-only `git_architecture` (thirteen tools total). Check the client separately by asking it to read a finding.
 
 | Purpose | MCP tools |
 | --- | --- |
-| Review a project or proposed edit | `git_onboarding`, `git_preflight` |
+| Review a project or proposed edit | `git_onboarding`, `git_preflight`, `git_architecture` (source) |
 | Read a saved Git scan | `git_overview`, `git_findings`, `git_explain` |
 | Remember decisions | `memory_store`, `memory_get`, `memory_search` |
 | Reuse fixes | `error_store`, `error_search` |

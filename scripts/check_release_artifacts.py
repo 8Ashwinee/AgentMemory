@@ -33,7 +33,7 @@ with LocalServer(Dashboard(Path.cwd(), "package-probe", Path(os.environ["AGENTME
     thread = Thread(target=http.serve_forever, daemon=True)
     thread.start()
     try:
-        for route in ("/", "/preflight.js", "/git-decisions.js", "/git-analysis.js", "/git-analysis.css", "/packages.js", "/file-history.js", "/git-comparison.js", "/session-changes.js", "/package-graph.js", "/plugins.js", "/health.js", "/dashboard.css"):
+        for route in ("/", "/architecture.js", "/preflight.js", "/git-decisions.js", "/git-analysis.js", "/git-analysis.css", "/packages.js", "/file-history.js", "/git-comparison.js", "/session-changes.js", "/package-graph.js", "/plugins.js", "/health.js", "/dashboard.css"):
             with urlopen(f"http://{http.host}{route}", timeout=5) as response:
                 assert response.status == 200 and response.read()
     finally:
@@ -48,7 +48,7 @@ async def verify():
     )
     async with Client(parameters, read_timeout_seconds=20) as client:
         tools = {item.name for item in (await client.list_tools()).tools}
-        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search", "git_overview", "git_findings", "git_explain", "git_preflight", "git_onboarding"}, tools
+        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search", "git_overview", "git_findings", "git_explain", "git_preflight", "git_onboarding", "git_architecture"}, tools
 
         async def call(tool, **request):
             result = await client.call_tool(tool, {"request": request})
@@ -58,6 +58,7 @@ async def verify():
         for tool, args in (
             ("git_overview", {}),
             ("git_onboarding", {}),
+            ("git_architecture", {}),
             ("git_preflight", {"files":["pyproject.toml"]}),
             ("git_findings", {"kind": "manifest"}),
             ("git_explain", {"file": "pyproject.toml"}),
@@ -65,7 +66,7 @@ async def verify():
             result = await client.call_tool(tool, args)
             assert not result.is_error and result.structured_content["items"], result
             assert "pending.py" not in str(result.structured_content), result
-        print("PASS: all five Git tools read the saved scan without staged additions")
+        print("PASS: all six Git tools read the saved scan without staged additions")
 
         decision = await call("memory_get", decision_id=1)
         assert decision["title"] == "Preview SQLite" and decision["status"] == "available", decision
@@ -161,7 +162,7 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         run([cli, "--help"], project, env)
         run([server, "--help"], project, env)
         doctor = run([cli, "doctor", "--mcp"], project, env)
-        assert "[PASS] MCP stdio" in doctor and "12 required tools" in doctor and not database.exists(), doctor
+        assert "[PASS] MCP stdio" in doctor and "13 required tools" in doctor and not database.exists(), doctor
         saved = run([cli, "add", "--title", "Preview SQLite", "--body", "Keep package test memory local."], project, env)
         assert saved == "Saved decision 1", saved
         retrieved = run([cli, "get", "--id", "1"], project, env)

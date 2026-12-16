@@ -160,12 +160,14 @@ def test_stdio_and_http(project, tmp_path):
                 ("git_overview", {}),
                 ("git_preflight", {"files": ["cache.py"]}),
                 ("git_onboarding", {}),
+                ("git_architecture", {}),
                 ("git_findings", {"kind": "dependency"}),
                 ("git_explain", {"file": "cache.py"}),
             ):
                 reply = await client.call_tool(tool, dict(args, byte_budget=1024))
                 assert not reply.is_error and reply.structured_content["items"]
                 assert len(reply.content[0].text.encode()) <= 1024
+            assert (await client.call_tool("git_architecture", {"package": "../bad"})).is_error
             risk = await client.call_tool(
                 "git_preflight", dict(files=["cache.py"], include_risk=True, byte_budget=1024)
             )

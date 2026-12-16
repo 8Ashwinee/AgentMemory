@@ -54,9 +54,16 @@ class Discovery:
         if not isinstance(fields, dict):
             raise ValueError
         if path == "/api/git/analysis":
-            from ..git_intelligence.preflight.service import analyze
             if "budget" in fields and (type(fields["budget"]) is not int or not 1024 <= fields["budget"] <= 32768):
                 raise ValueError
+            if fields.get("mode") == "architecture":
+                from ..git_intelligence.architecture.service import analyze as analyze_architecture
+                if not set(fields) <= {"mode", "package", "budget"}:
+                    raise ValueError
+                return analyze_architecture(
+                    self.memory, package=fields.get("package", ""), budget=fields.get("budget")
+                )
+            from ..git_intelligence.preflight.service import analyze
             return analyze(self.memory, **fields)
         if path == "/api/git/evidence":
             from ..git_intelligence.decision_links.service import change

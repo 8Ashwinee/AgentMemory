@@ -17,6 +17,10 @@ Use one to twenty relative paths. Depth defaults to one and can be two. Omit pac
 
 On a server built after 0.1.0, pass `{"files":["src/auth.py"],"include_risk":true}` to `git_preflight`. The default response remains unchanged. [Risk items](preflight.md#historical-risk-analysis) precede evidence. Inspect `omitted` and retry with fewer files or more bytes if a path or citation is missing. Never treat an omitted row as a low rating.
 
+### Architecture map (source checkout)
+
+On a server built after 0.1.0, AgentMemory exposes thirteen tools total, adding read-only `git_architecture`. Pass `{}` for a whole-project overview or `{"package":"apps/web","byte_budget":8192}` to drill down to a package. Large multi-package graphs start at package level. Cycles, unresolved imports, entry points and inferred layers precede individual modules when packing into 1,024–32,768 UTF-8 bytes. [Architecture guide](git-architecture.md).
+
 ## RC3 optional Git context
 
 The original ten tools remain available in RC4. To request committed changes, call `session_resume` with the following arguments, using your saved ID.
@@ -68,7 +72,7 @@ Daily counters live in `reports/usage.sqlite3` under the per-user AgentMemory da
 
 ## Tool arguments
 
-The seven memory tools below take one `request` object. The five Git tools take their arguments directly.
+The seven memory tools below take one `request` object. The Git tools (five in published 0.1.0, six including `git_architecture` in source builds after 0.1.0) take their arguments directly.
 
 | Tool | Example arguments | Results |
 | --- | --- | --- |
