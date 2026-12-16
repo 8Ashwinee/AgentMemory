@@ -1,10 +1,10 @@
 # Project status
 
-Updated **2026-12-15**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
+Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
 ## Completed
 
-- **Git History Intelligence (source preview)** adds opt-in discovery, worktree-specific maps, human review and three read-only MCP tools. [Scope and measured limitations](git-history-intelligence.md) and [architecture](decisions/0011-git-discovery.md). RC1 predates this feature.
+- **Git History Intelligence (RC2 candidate)** adds opt-in discovery, worktree-specific maps, human review and three read-only MCP tools. [Scope and measured limitations](git-history-intelligence.md) and [architecture](decisions/0011-git-discovery.md). RC1 predates this feature. The temporary preview reads newly staged files from the index, even after further edits.
 
 - Prepared the 0.1.0rc1 distribution and manual [release pipeline](publishing.md). The local Windows Codex handoff used the recorded checkpoint ID and recovered a decision, solution and next action in a fresh authenticated session. An ID-free resume was rejected. Hosted checks, a final repository-link installation and index uploads require the maintainer's release steps. Claude Code and Cursor require login for live validation.
 

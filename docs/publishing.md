@@ -1,6 +1,6 @@
 # AgentMemory release runbook
 
-The maintainers control all repository changes, workflow dispatches, reviews and releases. The local build under `dist/v0.1.0rc1` is a rehearsal. **Only use the validated-pair artifact from the final main commit for publication.** Keep main at that revision through both index verifications. Do not upload local benchmark logs.
+The maintainers control all repository changes, workflow dispatches, reviews and releases. The local build under `dist/v0.1.0rc2` is a rehearsal. **Only use the validated-pair artifact from the final main commit for publication.** Keep main at that revision through both index verifications. Do not upload local benchmark logs.
 
 ## 1. Prepare access once
 
@@ -54,7 +54,7 @@ gh run watch $testRun --exit-status
 After the TestPyPI check and live Codex review pass, use the approved SHA and downloaded files. Keep the release marked as a pre-release. Review the release notes before submitting.
 
 ```powershell
-gh release create v0.1.0rc1 --target $sha --prerelease --title "AgentMemory v0.1.0rc1 — Local Project Memory for AI Coding Agents" --notes-file "$folder/RELEASE_NOTES.md" "$folder/agentmemory_local-0.1.0rc1-py3-none-any.whl" "$folder/agentmemory_local-0.1.0rc1.tar.gz" "$folder/SHA256SUMS"
+gh release create v0.1.0rc2 --target $sha --prerelease --title "AgentMemory v0.1.0rc2 — Git Intelligence for Coding Agents" --notes-file "$folder/RELEASE_NOTES.md" "$folder/agentmemory_local-0.1.0rc2-py3-none-any.whl" "$folder/agentmemory_local-0.1.0rc2.tar.gz" "$folder/SHA256SUMS"
 ```
 
 ## 6. Publish the identical pair to PyPI
@@ -66,7 +66,7 @@ gh workflow run publish-pypi.yml --ref main -f validation_run=$validation -f tes
 gh run list --workflow publish-pypi.yml --limit 3
 ```
 
-Wait for the final verification job. Record both index URLs, the tag, commit, workflow URLs, platform results and checksums. Confirm installation in a fresh environment with `python -m pip install agentmemory-local==0.1.0rc1` and `agentmemory doctor --mcp` in a Git project.
+Wait for the final verification job. Record both index URLs, the tag, commit, workflow URLs, platform results and checksums. Confirm installation in a fresh environment with `python -m pip install agentmemory-local==0.1.0rc2` and `agentmemory doctor --mcp` in a Git project.
 
 ## Failure recovery
 
