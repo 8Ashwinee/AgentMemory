@@ -10,10 +10,10 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 When saving a handoff, return the checkpoint ID and session ID to the user. In the next session pass exactly one ID to `session_resume`. A request for the latest checkpoint needs the session ID.
 
-For the [published RC2 package](https://pypi.org/project/agentmemory-local/0.1.0rc2/), use the following in your target Git worktree. Keep the tool environment installed. Replace `codex` with `claude` or `cursor` as appropriate.
+For the [published RC3 package](https://pypi.org/project/agentmemory-local/0.1.0rc3/), use the following in your target Git worktree. Keep the tool environment installed. Replace `codex` with `claude` or `cursor` as appropriate.
 
 ```sh
-uv tool install agentmemory-local==0.1.0rc2
+uv tool install agentmemory-local==0.1.0rc3
 agentmemory setup --client codex
 agentmemory doctor --mcp
 ```

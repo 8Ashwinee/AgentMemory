@@ -1,10 +1,12 @@
 # Git History Intelligence
 
-**Requires AgentMemory 0.1.0rc2 or newer.** RC1 does not include these commands. Run from the target worktree with the installed CLI, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
+**Use [AgentMemory 0.1.0rc3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) for all examples.** RC2 supports the original discovery commands. Run from the target worktree with the installed CLI, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
 
 [Recreate the Redis revert](redis-walkthrough.md) · [Watch the RC2 demo](assets/git-intelligence.mp4)
 
 ## RC3 workflows
+
+[View the dashboard examples](../README.md#what-changed-while-your-agent-was-away)
 
 Back up your SQLite database before upgrading. Refresh a pre-RC3 scan once to populate the new cache. This keeps your decisions. Use the same database and worktree throughout.
 
