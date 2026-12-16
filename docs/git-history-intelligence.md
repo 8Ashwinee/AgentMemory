@@ -1,10 +1,10 @@
 # Git History Intelligence
 
-**Use [AgentMemory 0.1.0rc3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) for all examples.** RC2 supports the original discovery commands. Run from the target worktree with the installed CLI, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
+**Use [AgentMemory 0.1.0rc4](https://pypi.org/project/agentmemory-local/0.1.0rc4/) for all examples.** RC2 supports the original discovery commands. Run from the target worktree with the installed CLI, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
 
 [Recreate the Redis revert](redis-walkthrough.md) · [Watch the RC2 demo](assets/git-intelligence.mp4)
 
-## RC4 source preview
+## RC4 pre-change reviews
 
 [Preflight and onboarding](preflight.md) reuse the saved scan. Refresh RC3 caches once. Query possible inverse changes with `agentmemory git findings --kind inverse`. An exact reversal is a historical observation with an inferred relationship. Only human review can promote it to a decision.
 

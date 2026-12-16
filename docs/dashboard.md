@@ -1,8 +1,8 @@
 # Dashboard and CLI guide
 
-These instructions cover the source checkout. The screenshots show an isolated example project with simulated activity.
+These instructions cover RC4. The screenshots show an isolated example project with simulated activity.
 
-## RC4 source preview
+## RC4 pre-change reviews
 
 [Review files before editing](preflight.md) in Git Intelligence. Open Pre-change Review for related tests, Decisions for explicit links and Hotspots for edit counts. Overview includes the optional onboarding report.
 

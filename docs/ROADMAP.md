@@ -1,14 +1,16 @@
 # Roadmap
 
-## RC4 candidate
+## From RC4 to 0.1.0
 
-Validate [pre-change reviews](preflight.md), benchmark retained evidence and collect real host feedback. Future work includes architecture layers, wider branch scope and partial inversions. [Release checklist](rc4-checklist.md).
+[RC4](PROJECT_STATUS.md#rc4-release) shipped [pre-change reviews](preflight.md). Before a stable release, collect reproducible reports on setup, missing evidence and stale decisions. Prioritize data loss, cross-project leakage and incorrect evidence over feature requests. Recheck upgrades and restores against the final build. Track live client coverage separately in the [stable checklist](stable-release-checklist.md).
+
+Future work includes architecture layers, wider branch scope and partial inversions. [Release checklist](rc4-checklist.md).
 
 ## Git Intelligence contribution tracks
 
 | Area | Next outcome |
 | --- | --- |
-| Evidence | [Extend exact rename fixtures](https://github.com/emirhannavdar/AgentMemory/issues/37) without conflating reused paths. |
+| Evidence | [Exercise rewritten and shallow history](https://github.com/emirhannavdar/AgentMemory/issues/45) before trusting an old scan. |
 | Context | [Extend context measurements](https://github.com/emirhannavdar/AgentMemory/issues/36) and keep unknown reasons distinct from omitted answers. |
 | Coverage | Improve package-level evidence for monorepos and surface gaps in static analysis. |
 | Usability | Help newcomers reproduce a scan and inspect the evidence without sharing private repository data. |

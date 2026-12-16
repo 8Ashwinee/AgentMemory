@@ -2,11 +2,19 @@
 
 Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
+## RC4 release
+
+[GitHub pre-release](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4) · [TestPyPI](https://test.pypi.org/project/agentmemory-local/0.1.0rc4/) · [PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc4/)
+
+Commit `df7dadd0b588e6ba3dcc8f0bd0c028e180047869` passed [validation on Windows, Linux and macOS](https://github.com/emirhannavdar/AgentMemory/actions/runs/49771661507). [TestPyPI](https://github.com/emirhannavdar/AgentMemory/actions/runs/49778730290) and [PyPI](https://github.com/emirhannavdar/AgentMemory/actions/runs/49779063022) verified both distributions in clean environments. The downloaded wheel and source hashes matched the [release manifest](https://github.com/emirhannavdar/AgentMemory/releases/download/v0.1.0rc4/SHA256SUMS) across both indexes and GitHub.
+
+Two live Codex sessions on Windows used the validated wheel. The first called onboarding and saved a decision, error and checkpoint. The second recovered the decision, next step and solution, then matched the decision to the intended file with preflight. Separate MCP checks confirmed stale evidence protection and independent clone isolation. A clean Windows PyPI install passed doctor with twelve tools and a current preflight report. Live Claude Code and Cursor handoffs remain unverified.
+
 ## RC4 local verification
 
-Windows 11 and Python 3.12.15 passed the isolated Codex setup and repeatability checks. The wheel and source distribution each passed a clean CLI and MCP probe with twelve tools, including the two read-only reports. An RC3 database retained a saved decision after refresh and the earlier backup restored independently. The local dependency audit reported no known vulnerabilities in 50 runtime packages. Live clients and hosted platform checks remain pending.
+Windows 11 and Python 3.12.15 passed the isolated Codex setup and repeatability checks. The wheel and source distribution each passed a clean CLI and MCP probe with twelve tools, including the two read-only reports. An RC3 database retained a saved decision after refresh and the earlier backup restored independently. The local dependency audit reported no known vulnerabilities in 50 runtime packages.
 
-## RC4 source candidate
+## RC4 features
 
 [Preflight and onboarding](preflight.md) add two read-only MCP tools. CLI and Dashboard share the same reports. [Architecture](decisions/0012-preflight.md) · [Benchmark](preflight-benchmark.md) · [Release checklist](rc4-checklist.md). Hosted checks and live client verification remain separate.
 
@@ -131,4 +139,4 @@ File changes can trigger unnecessary reviews. Processes with the same filesystem
 
 ## Next recommended actions
 
-Collect reproducible reports from the [Redis walkthrough](redis-walkthrough.md). Repeat the authenticated Codex handoff with the published package and test Claude Code and Cursor when credentials are available. Use the same synthetic fixtures for any future product comparisons.
+Collect reproducible reports from the [Redis walkthrough](redis-walkthrough.md). Test Claude Code and Cursor when credentials are available. Use the same synthetic fixtures for any future product comparisons.

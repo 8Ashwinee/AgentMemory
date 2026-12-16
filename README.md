@@ -1,24 +1,28 @@
 # AgentMemory
 
-[![PyPI RC3](https://img.shields.io/badge/PyPI-0.1.0rc3-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc3/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc3/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
+[![PyPI RC4](https://img.shields.io/badge/PyPI-0.1.0rc4-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc4/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc4/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 **Help your coding agent check past decisions before editing a file.**
 
 Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
 
-[What’s new in RC3](#what-changed-while-your-agent-was-away) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
+[What’s new in RC4](#before-you-change-the-cache) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
 
 ## Before you change the cache
 
-**RC4 source preview** · [PyPI RC3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) is the published package. To try the new tools, use this source checkout. Run these commands in the target Git worktree, substituting your checkout path and file.
+**[RC4 is on PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc4/).** Imagine a new session suggests adding Redis to speed up the catalog. A teammate already tried that and reverted it after an offline worker failed. How would the agent know?
+
+1. **Get oriented.** After you scan the worktree, `git_onboarding` gives the agent a map of the project from the saved snapshot.
+2. **Check the files.** `git_preflight` can surface the reversal, a linked error and the test that imports the renamed module. Check the commit and the saved rationale before reintroducing Redis. A revert alone cannot explain why it happened.
+3. **Pass the decision forward.** Link the decision to a checkpoint. Another session using the same database can resume it. A changed manifest flags the decision for review. Linked worktrees share decisions but scan separately. An independent clone starts with its own memory.
+
+After [installation](#quick-start), try the CLI equivalents in your project. Substitute paths that exist in your checkout.
 
 ```sh
-uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
-uv run --project /path/to/AgentMemory agentmemory git preflight --file services/catalog.py --file pyproject.toml
-uv run --project /path/to/AgentMemory agentmemory git onboarding
+agentmemory git scan --limit 200
+agentmemory git onboarding
+agentmemory git preflight --file services/catalog.py --file pyproject.toml
 ```
-
-A teammate removed Redis. The catalog test still imports the renamed module, an older decision cites a changed manifest and a worker previously failed offline. **Pre-change Review** brings those three clues together before you edit. Verify the evidence and run the relevant tests.
 
 ![Review a changed manifest, an offline worker failure and a catalog test in the local RC4 dashboard](docs/assets/rc4-preflight.png)
 
@@ -43,7 +47,7 @@ Imagine joining a project and asking your agent to add caching. It finds Redis i
 
 ## What changed while your agent was away?
 
-**New in [0.1.0rc3](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc3).** You saved a checkpoint before moving the catalog cache to SQLite. Three commits later, the original file is gone. Should the next agent recreate it?
+You saved a checkpoint before moving the catalog cache to SQLite. Three commits later, the original file is gone. Should the next agent recreate it?
 
 In this sample project, open **Sessions**, select the latest checkpoint and expand **View changes**. You can see that `cache.py` moved to `services/catalog.py`. Two decisions cite files that changed. Review their evidence before resuming work.
 
@@ -64,8 +68,6 @@ In **Packages**, select `catalog`. The left side shows which apps and packages u
 
 ![Admin, mobile, web and checkout use catalog, which depends on pricing, cache, types and storage](docs/assets/rc3-packages.png)
 
-This screenshot shows the source checkout with the graph sizing fix. In the published RC3 package, use the dependency lists if the graph appears compressed.
-
 </details>
 
 [Try these workflows in the CLI](docs/git-history-intelligence.md#rc3-workflows) · [Request changes over MCP](docs/MCP.md#rc3-optional-git-context)
@@ -77,7 +79,7 @@ In [eight controlled questions](docs/git-context-benchmark.md), 2,048 bytes per 
 Use Python 3.12+, Git and [uv](https://docs.astral.sh/uv/). Run these commands in a Git project with at least one commit. You can try the dashboard without an agent account. For an isolated test, use the [Redis walkthrough](docs/redis-walkthrough.md).
 
 ```sh
-uv tool install agentmemory-local==0.1.0rc3
+uv tool install agentmemory-local==0.1.0rc4
 agentmemory doctor --mcp
 agentmemory git scan --dry-run
 agentmemory git scan --limit 200
@@ -116,7 +118,7 @@ The CLI, dashboard and MCP server share a local SQLite database. You choose what
 
 **Python 3.12+ · Git · Windows, Linux and macOS**
 
-[PyPI RC3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc3)
+[PyPI RC4](https://pypi.org/project/agentmemory-local/0.1.0rc4/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4)
 
 ### Connect an agent
 
@@ -127,11 +129,11 @@ agentmemory setup --client codex
 agentmemory doctor --mcp
 ```
 
-Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. The published RC3 server exposes ten tools. The RC4 checkout adds two read-only tools for a total of twelve. Check the client separately by asking it to read a finding.
+Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. RC4 exposes twelve MCP tools, including two read-only Git reports. Check the client separately by asking it to read a finding.
 
 | Purpose | MCP tools |
 | --- | --- |
-| Review a project or proposed edit (RC4 source) | `git_onboarding`, `git_preflight` |
+| Review a project or proposed edit (RC4) | `git_onboarding`, `git_preflight` |
 | Read a saved Git scan | `git_overview`, `git_findings`, `git_explain` |
 | Remember decisions | `memory_store`, `memory_get`, `memory_search` |
 | Reuse fixes | `error_store`, `error_search` |
@@ -141,8 +143,8 @@ Restart the client and approve the server if prompted. Open **Agents** to inspec
 
 ### Other install options
 
-- **pip** — Run `python -m pip install agentmemory-local==0.1.0rc3` in a dedicated virtual environment. Keep the environment installed.
-- **Upgrade from RC1 or RC2** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0rc3` if you used uv. Restart the client, check `agentmemory doctor --mcp` and refresh older Git scans once.
+- **pip** — Run `python -m pip install agentmemory-local==0.1.0rc4` in a dedicated virtual environment. Keep the environment installed.
+- **Upgrade from an earlier RC** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0rc4` if you used uv. Restart the client, check `agentmemory doctor --mcp` and refresh older Git scans once.
 - **Agent-assisted source install** — Open your target project in a coding agent that can run local commands and send the prompt below. This installs the repository version, which may differ from the pinned package.
 
 ```text
@@ -153,7 +155,7 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 | Client | Setup option | Verified scope |
 | --- | --- | --- |
-| Codex | `--client codex` | Earlier live Windows handoff verified. RC3 setup and stdio passed on Windows, Linux and macOS. Live RC3 handoff pending. |
+| Codex | `--client codex` | RC4 handoff verified across two live Windows sessions. Package checks passed on Windows, Linux and macOS. |
 | Claude Code | `--client claude` | Configuration and stdio checked. Live sign-in test pending. |
 | Cursor | `--client cursor` | Workspace configuration and stdio checked. Live editor test pending. |
 
@@ -223,9 +225,9 @@ Pick a small change, check the discussion on the issue and follow the [fork-to-P
 
 | Start with | Task |
 | --- | --- |
-| A CLI improvement | [#31 — Add setup help examples for worktrees and custom databases](https://github.com/emirhannavdar/AgentMemory/issues/31) |
+| An MCP test | [#58 — Test invalid preflight requests over stdio](https://github.com/emirhannavdar/AgentMemory/issues/58) |
 | A regression test | [#40 — Check the co-change boundary at 50 and 51 files](https://github.com/emirhannavdar/AgentMemory/issues/40) |
-| A dashboard interaction | [#41 — Copy a relative path from a finding](https://github.com/emirhannavdar/AgentMemory/issues/41) |
+| A CLI improvement | [#59 — Reproduce MCP byte budgets from the terminal](https://github.com/emirhannavdar/AgentMemory/issues/59) |
 
 For a deeper Git challenge, add a test for a reused file name or a workspace with ambiguous package references. Check the [contribution map](CONTRIBUTING.md#contribution-map) for more options.
 

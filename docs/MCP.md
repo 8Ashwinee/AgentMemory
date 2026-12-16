@@ -4,7 +4,7 @@ AgentMemory exposes decision storage, retrieval, search and structured session h
 
 ## RC4 preflight and onboarding
 
-The source candidate exposes twelve tools. Both additions take direct arguments. They read an operator-approved snapshot with the bound project database. A stale or missing scan returns a state and guidance. Do not silently refresh it.
+The published RC4 package exposes twelve tools. Both additions take direct arguments. They read an operator-approved snapshot with the bound project database. A stale or missing scan returns a state and guidance. Do not silently refresh it.
 
 | Tool | Example arguments |
 | --- | --- |

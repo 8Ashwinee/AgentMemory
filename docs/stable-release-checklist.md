@@ -2,6 +2,13 @@
 
 Use this only after reviewing RC4 feedback. The current candidate must stay on channel `rc`. A stable release requires a new version, a new commit and a newly validated pair. Stop after any error.
 
+## RC4 readiness review
+
+- [x] [RC4 evidence](PROJECT_STATUS.md#rc4-release) covers a Windows Codex handoff, clone isolation, an RC3 database refresh and independent restore.
+- [ ] Review [public feedback](https://github.com/emirhannavdar/AgentMemory/discussions) and open regressions. Record reproduction steps, affected versions and disposition. No independent RC4 feedback was available at publication.
+- [ ] On the final build, repeat the upgrade and restore with disposable data. Compare decisions, history and checkpoints, then check changed evidence and clone isolation. Block promotion on data loss, disclosure or broken recovery.
+- [ ] Document live client coverage. Keep Claude Code and Cursor marked unverified until authenticated handoffs pass. Limit support claims to tested clients.
+
 ## Before validation
 
 - [ ] Resolve release blockers and record any client limitations. Verify a live Codex handoff across sessions, decision isolation and a backup round trip on disposable data.
