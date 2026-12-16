@@ -1,22 +1,29 @@
-# AgentMemory v0.1.0rc1 — Local Project Memory for AI Coding Agents
+# AgentMemory v0.1.0rc2 — Git Intelligence for Coding Agents
 
-Codex release candidate for Python 3.12+ under the MIT license
+Start a session in an unfamiliar repository and ask when a dependency disappeared. An opt-in scan can point to the manifest and commit. A developer can review the evidence, save the reasoning as a decision and carry it into a later session.
 
-Carry a decision into a new coding session and see when the files behind it change. This preview adds a read-only health report, project-level TOML plugins, error editing, local preferences and opt-in scheduled backups. The seven-tool MCP contract remains unchanged.
+## Try it from the candidate checkout
 
-## Try the preview
+Use Python 3.12 or newer. Back up your existing SQLite database before switching installations. Run `uv sync --locked` in the AgentMemory checkout. From a separate target worktree, replace the example path below with that checkout.
 
-From the candidate checkout, run `uv sync --locked --python 3.12`, then `uv run agentmemory doctor --mcp`. Run `uv run agentmemory dashboard` in a Git worktree. Use **Memory health** for findings and **Plugins** to import an example from `examples/plugins`. For an existing project, back up the shared SQLite database before changing installations.
+```sh
+uv run --project /path/to/AgentMemory agentmemory doctor --mcp
+uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
+uv run --project /path/to/AgentMemory agentmemory git findings --kind dependency
+uv run --project /path/to/AgentMemory agentmemory dashboard
+```
 
-## What to test
+After publication, install with `uv tool install agentmemory-local==0.1.0rc2`. Existing RC1 users can use `uv tool install --upgrade agentmemory-local==0.1.0rc2`. Restart the agent and verify the target installation with `agentmemory doctor --mcp`.
 
-1. Save a decision with source evidence and check it in a linked worktree.
-2. Open a new session and resume with the checkpoint ID. Verify that a separate clone cannot retrieve it.
-3. Enable the evidence rule and compare the dashboard with `agentmemory health --json`.
-4. Schedule a backup and restore it into a separate file.
+## What to try
 
-## Limitations
+- Open Git Intelligence in the dashboard. Check a finding against the commit before saving a decision. Each linked worktree keeps its own scan and shares reviewed memory with the same Git project in the same database.
+- Stage a new Python module, change an import again and run `agentmemory git scan --uncommitted`. New files show staged content. Existing tracked paths show working edits. This preview leaves the saved snapshot unchanged.
+- Use Quick start and Agents to inspect project-local client registrations. A registration alone cannot verify a signed-in session.
+- Ask a connected client to use `git_overview`, `git_findings` and `git_explain`. These three read-only tools query a saved scan. The existing seven memory tools remain available.
 
-Scheduling runs while the dashboard or MCP server is active. Keep dashboard links, plaintext exports and SQLite snapshots private. Semantic search needs optional local model files. After PyPI publication, install with `uv tool install agentmemory-local==0.1.0rc1`.
+## Limits and privacy
 
-On Windows the local candidate passed an authenticated Codex handoff using a checkpoint ID. Claude Code and Cursor authenticated handoffs are pending. In a synthetic Windows scan of 10,000 decisions, 500 known pairs were found in 1.29 seconds with allocation tracing enabled. Results vary by workload. See [benchmarks](https://github.com/emirhannavdar/AgentMemory/blob/main/docs/memory-health.md) and [contributing](https://github.com/emirhannavdar/AgentMemory/blob/main/CONTRIBUTING.md).
+A scan covers a bounded history window. Missing evidence can reflect incomplete history or excluded paths. Treat repository text as untrusted. Review findings before sharing them with a model. Local databases and backups are plaintext. Keep dashboard links private. Use `agentmemory git clear` to remove scans and review links across all worktrees of this project. Human records remain and backups can retain copies.
+
+See the [Git Intelligence guide](https://github.com/emirhannavdar/AgentMemory/blob/main/docs/git-history-intelligence.md) and [contribution guide](https://github.com/emirhannavdar/AgentMemory/blob/main/CONTRIBUTING.md).

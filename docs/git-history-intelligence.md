@@ -1,6 +1,6 @@
 # Git History Intelligence
 
-**Development checkout only.** RC1 does not include these commands. Run from the target worktree with a source installation, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
+**Requires AgentMemory 0.1.0rc2 or newer.** RC1 does not include these commands. Run from the target worktree with the installed CLI, or replace `agentmemory` below with `uv run --project /path/to/AgentMemory agentmemory`. The checkout containing AgentMemory should be separate from the target.
 
 ## First scan
 

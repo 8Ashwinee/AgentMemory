@@ -2,7 +2,7 @@
 
 ## Local working-tree candidate
 
-The tag is `v0.1.0rc1` and the package version is `0.1.0rc1`. Follow the [release runbook](publishing.md) and [release notes](RELEASE_NOTES.md). The authoritative pair comes from one successful release validation run on the final main commit. Local rehearsal hashes identify only the local build.
+The planned tag is `v0.1.0rc2` and the package version is `0.1.0rc2`. Follow the [release runbook](publishing.md) and [release notes](RELEASE_NOTES.md). The authoritative pair comes from one successful release validation run on the final main commit. Local rehearsal hashes identify only the local build.
 
 - [ ] Verify final committed sources and their package hashes on Windows, Linux and macOS.
 - [ ] Repeat an authenticated Codex handoff from the approved revision and review the support matrix.

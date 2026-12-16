@@ -55,6 +55,16 @@ async def verify():
             assert not result.is_error and result.structured_content is not None, result
             return result.structured_content
 
+        for tool, args in (
+            ("git_overview", {}),
+            ("git_findings", {"kind": "manifest"}),
+            ("git_explain", {"file": "pyproject.toml"}),
+        ):
+            result = await client.call_tool(tool, args)
+            assert not result.is_error and result.structured_content["items"], result
+            assert "pending.py" not in str(result.structured_content), result
+        print("PASS: all three Git tools read the saved scan without staged additions")
+
         decision = await call("memory_get", decision_id=1)
         assert decision["title"] == "Preview SQLite" and decision["status"] == "available", decision
         assert decision["body"] == "Keep package test memory local.", decision
@@ -138,9 +148,11 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         run([uv, "pip", "check", "--python", interpreter], project, env)
         env.update(LOCALAPPDATA=str(root), XDG_DATA_HOME=str(root), HOME=str(root))
         run(["git", "init", "--quiet"], project, env)
+        (project / "pyproject.toml").write_bytes(b'[project]\ndependencies=["redis"]\n')
+        run(["git", "add", "pyproject.toml"], project, env)
         run(["git", "-c", "user.name=AgentMemory Check", "-c", "user.email=check@example.invalid",
              "-c", "commit.gpgsign=false", "-c", "core.hooksPath=missing-hooks", "commit", "-qm", "Package test",
-             "--allow-empty"], project, env)
+             ], project, env)
         run([cli, "--help"], project, env)
         run([server, "--help"], project, env)
         doctor = run([cli, "doctor", "--mcp"], project, env)
@@ -149,6 +161,15 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         assert saved == "Saved decision 1", saved
         retrieved = run([cli, "get", "--id", "1"], project, env)
         assert "Preview SQLite" in retrieved and "Keep package test memory local." in retrieved, retrieved
+        (project / "pending.py").write_bytes(b"import redis")
+        run(["git", "add", "pending.py"], project, env)
+        (project / "pending.py").write_bytes(b"import sqlite3")
+        run([cli, "git", "scan", "--json"], project, env)
+        preview = json.loads(run([cli, "git", "scan", "--uncommitted", "--json"], project, env))
+        staged = [item for item in preview["items"] if item["path"] == "pending.py"]
+        assert len(staged) == 1 and staged[0]["change"] == "Staged addition", preview
+        assert staged[0]["imports"] == ["redis"], preview
+        print("PASS: staged preview uses the index after a working copy edit", flush=True)
         rule = project / "rule.toml"
         rule.write_text('''version=2
 name="review"

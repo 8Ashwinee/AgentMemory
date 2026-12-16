@@ -23,7 +23,7 @@ Imagine joining a project and asking your agent to add caching. It finds Redis i
 
 ## Try Git Intelligence
 
-**Available from source on `main`.** The [PyPI RC1 package](https://pypi.org/project/agentmemory-local/0.1.0rc1/) predates this feature.
+**Git Intelligence requires RC2 or newer.** Try it from source on `main` while [RC2](docs/RELEASE_NOTES.md) is in preparation. The [PyPI RC1 package](https://pypi.org/project/agentmemory-local/0.1.0rc1/) predates this feature.
 
 With Git, Python 3.12+ and [uv](https://docs.astral.sh/uv/), clone AgentMemory alongside your project. Replace `my-project` with your existing repository folder.
 
