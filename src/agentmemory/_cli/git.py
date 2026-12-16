@@ -77,9 +77,16 @@ def overview(db: DatabaseOption = None, as_json: Json = False):
 
 
 @git.command()
-def findings(db: DatabaseOption = None, kind: str = "", as_json: Json = False):
+def findings(db: DatabaseOption = None, kind: str = "", package: str = "", as_json: Json = False):
     """Inspect findings, IDs, source references and review states."""
-    run(db, as_json, lambda m: service.report(m, kind=kind))
+    run(db, as_json, lambda m: service.report(m, kind=kind, package=package))
+
+
+@git.command()
+def compare(db: DatabaseOption = None, kind: str = "", as_json: Json = False):
+    """Compare the last two saved scans of this worktree."""
+    from ..git_intelligence.comparison import compare as compare_scans
+    run(db, as_json, lambda m: compare_scans(m, kind))
 
 
 @git.command()

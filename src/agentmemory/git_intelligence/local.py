@@ -10,6 +10,12 @@ from .scan import context
 from .source import analyze
 
 
+def preview(path, data):
+    facts = analyze(path, data)
+    facts.pop("_workspace", None)
+    return facts
+
+
 def staged_additions(reader, head, config, slots, remaining):
     """Read only new index blobs. A later working copy edit must not replace staged evidence."""
     raw = reader.git(
@@ -48,7 +54,7 @@ def staged_additions(reader, head, config, slots, remaining):
     # Identical blobs can have different filenames and therefore different parsers.
     for key, data in reader.blobs(ids, remaining=remaining):
         path = paths[key].popleft()
-        yield dict(path=path, change="Staged addition", **analyze(path, data))
+        yield dict(path=path, change="Staged addition", **preview(path, data))
 
 
 def local_changes(memory, config):
@@ -95,7 +101,7 @@ def local_changes(memory, config):
                 "sha1" if len(oid) == 40 else "sha256", f"blob {len(data)}\0".encode() + data
             ).hexdigest()
             if actual != oid:
-                changed.append(dict(path=path, change="Uncommitted", **analyze(path, data)))
+                changed.append(dict(path=path, change="Uncommitted", **preview(path, data)))
         except FileNotFoundError:
             changed.append(dict(path=path, change="Missing"))
         except (OSError, RuntimeError, ValueError):

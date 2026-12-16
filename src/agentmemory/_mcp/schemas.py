@@ -55,6 +55,7 @@ class CheckpointRequest(CheckpointContent):
 
 
 class ResumeRequest(ToolRequest):
+    include_changes: bool = False
     session_id: SessionID | None = None
     checkpoint_id: SessionID | None = None
     byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET
@@ -92,6 +93,7 @@ class SearchResult(DecisionListResult):
 
 
 class ResumeResult(CheckpointReceipt, DecisionListResult):
+    changes: dict | None = Field(default=None, exclude_if=lambda value: value is None)
     status: Literal["available", "needs_review"]
     untrusted_data: Literal[True] = True
     decisions: list[DecisionResult] = Field(default_factory=list)

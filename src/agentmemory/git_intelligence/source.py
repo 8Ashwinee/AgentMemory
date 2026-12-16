@@ -8,6 +8,8 @@ import tomllib
 from pathlib import PurePosixPath
 
 from .history import MANIFESTS
+from .workspaces import npm, pnpm, uv
+from .workspaces.discovery import nearest
 from .reader import decode, safe
 
 LANGUAGES = {
@@ -68,8 +70,10 @@ def python_manifest(text):
     deps = project.get("dependencies", [])
     if not isinstance(deps, list) or any(not isinstance(d, str) or "@" in d for d in deps):
         raise ValueError
+    dependencies = names(re.split(r"[ <>=!~;\[]", d)[0].lower() for d in deps)
     return dict(
-        dependencies=names(re.split(r"[ <>=!~;\[]", d)[0].lower() for d in deps),
+        dependencies=dependencies,
+        _workspace=uv.metadata(doc, dependencies),
         entries=names(project.get("scripts", {}).values()),
         runtime=runtime(project.get("requires-python", "")),
         dynamic="dependencies" in project.get("dynamic", []),
@@ -88,6 +92,7 @@ def javascript(text):
         spaces = spaces.get("packages", [])
     return dict(
         dependencies=names(deps),
+        _workspace=npm.metadata(doc, spaces),
         entries=names(entries),
         runtime=runtime(doc.get("engines", {}).get("node", "")),
         workspaces=[safe(s) for s in spaces[:30] if safe(s)],
@@ -113,6 +118,8 @@ def headings(text):
 
 def parser(path):
     name = PurePosixPath(path).name
+    if name == "pnpm-workspace.yaml":
+        return pnpm.config
     if name == "pyproject.toml":
         return python_manifest
     if name == "package.json":
@@ -134,17 +141,18 @@ def analyze(path, raw):
         result = analyzer(text) if analyzer else {}
         if len(json.dumps(result)) > 16384 or result.get("dynamic"):
             raise ValueError
-    except (SyntaxError, ValueError, TypeError, RecursionError, AttributeError, OverflowError):
+    except (KeyError, SyntaxError, ValueError, TypeError, RecursionError, AttributeError, OverflowError):
         return dict(limitation="Unsupported or malformed source")
     return dict(result, sha256=hashlib.sha256(raw).hexdigest())
 
 
 def code_map(tree, facts, emit, manifests):
     packages = {PurePosixPath(p).parent for p in tree if PurePosixPath(p).name in MANIFESTS}
+    roots = {str(p) for p in packages}
     modules = {}
     for path in tree:
         if path.endswith(".py"):
-            modules.setdefault(PurePosixPath(path).stem, []).append(path)
+            modules.setdefault((nearest(path, roots), PurePosixPath(path).stem), []).append(path)
     for path, blob in tree.items():
         file = PurePosixPath(path)
         package = next((p for p in file.parents if p in packages), PurePosixPath("."))
@@ -164,7 +172,7 @@ def code_map(tree, facts, emit, manifests):
             role = "migration"
         elif file.suffix == ".py":
             role = "module"
-        data = facts.get((path, blob), {})
+        data = {k:v for k,v in facts.get((path, blob), {}).items() if k != "_workspace"}
         manifest_path = (package / "pyproject.toml").as_posix()
         manifest = manifests.get((manifest_path, tree.get(manifest_path)))
         if manifest is not None:
@@ -194,7 +202,7 @@ def code_map(tree, facts, emit, manifests):
         for section in data.get("sections", []):
             emit("documentation", path, "Review section — " + section, blob=blob, basis="inferred")
         for name in data.get("imports", []):
-            targets = modules.get(name.split(".")[-1], [])
+            targets = modules.get((str(package), name.split(".")[-1]), [])
             if len(targets) == 1 and targets[0] != path:
                 emit(
                     "import",

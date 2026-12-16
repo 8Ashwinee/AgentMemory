@@ -25,6 +25,20 @@ Imagine joining a project and asking your agent to add caching. It finds Redis i
 
 **What happens a month later?** If someone changes a file attached to a decision, AgentMemory flags it as `needs_review` and withholds the old text from the agent. You can inspect the original in the dashboard and decide what still applies.
 
+## What changed while your agent was away?
+
+**RC3 source preview** · The published RC2 quick start below covers the earlier feature set. To try RC3 from this checkout, run these commands in the target Git worktree with the path to your AgentMemory source. Replace CHECKPOINT_ID with a saved checkpoint ID.
+
+```sh
+uv run --project /path/to/AgentMemory agentmemory session changes --checkpoint-id CHECKPOINT_ID
+uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
+uv run --project /path/to/AgentMemory agentmemory git packages
+```
+
+If the cache package moved, follow its exact renames, inspect which packages depend on it and see which decisions cite changed files. After another commit and a second scan with the same options, open **Changes** in Git Intelligence to compare findings. [Walk through RC3](docs/git-history-intelligence.md#rc3-workflows).
+
+In [eight controlled questions](docs/git-context-benchmark.md), 2,048 bytes per answer kept all 12 scored facts. At 1,024 bytes three facts were missing, including two commit citations.
+
 ## Quick start
 
 Use Python 3.12+, Git and [uv](https://docs.astral.sh/uv/). Run these commands in a Git project with at least one commit. You can try the dashboard without an agent account. For an isolated test, use the [Redis walkthrough](docs/redis-walkthrough.md).

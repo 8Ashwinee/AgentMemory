@@ -63,7 +63,7 @@ def register_session_tools(
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def session_resume(request: ResumeRequest) -> ResumeResult:
-        """Supply exactly one ID. Use session_id for its latest checkpoint or checkpoint_id for a specific one."""
+        """Set include_changes for committed changes. Supply exactly one ID. Use session_id for its latest checkpoint or checkpoint_id for a specific one."""
         check_binding()
         if (request.session_id is None) == (request.checkpoint_id is None):
             raise ToolError("Provide exactly one of session_id or checkpoint_id.")
@@ -100,7 +100,20 @@ def register_session_tools(
                 reasons = review_reasons(checkout, DecisionEvidence(checkpoint.git_commit, ()))
             except ProjectResolutionError:
                 reasons = ["Checkpoint Git history could not be verified."]
+        changes = None
+        if request.include_changes:
+            from ..git_intelligence.session_changes import compare_commit
+
+            check_binding()
+            with _read_database(database_path) as connection:
+                if connection is None or find_git_project_id(connection, project) != project_id:
+                    raise ToolError("Project changed.")
+                changes = compare_commit(checkout, checkpoint.git_commit, connection, project_id)
+            check_binding()
+            if _checkout(worktree) != checkout:
+                raise ToolError("Checkout changed. Retry.")
         result = ResumeResult(
+            changes=changes,
             session_id=checkpoint.session_id,
             checkpoint_id=checkpoint.checkpoint_id,
             git_commit=checkpoint.git_commit,

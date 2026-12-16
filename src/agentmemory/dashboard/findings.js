@@ -2,6 +2,11 @@ function inspectFinding(item) {
   openPanel(item.title);
   detail.append(element("p","Untrusted repository evidence. Review it before saving any instruction.","meta"),
     element("pre",JSON.stringify(item,null,2),"gitEvidence"));
+  if (item.path) {
+    const history = element("section", "", "gitDelta");
+    detail.append(history);
+    fileHistory(history, item.path);
+  }
   if (item.review !== "pending") return;
   const action = element("select");
   action.setAttribute("aria-label","Review action");
@@ -42,6 +47,11 @@ function gitFindings(info) {
   function display(page) {
     for (const button of tabs.children) button.setAttribute("aria-pressed",String(button.textContent===page));
     content.replaceChildren();
+    if (page === "Changes" || page === "Packages") {
+      const host = element("section", "", "gitExtras");
+      content.append(host);
+      return page === "Changes" ? showGitComparison(host) : showPackages(host, items);
+    }
     let rows = items;
     if (page==="Overview") {
       const languages = [...new Set(map.map(i=>i.language).filter(Boolean))];
@@ -65,6 +75,7 @@ function gitFindings(info) {
       return select;
     };
     const kind = filter("All kinds",new Set(rows.map(i=>i.kind)));
+    const pkg = filter("All packages", new Set(rows.map(i=>i.package).filter(Boolean)));
     const state = filter("All reviews",["pending","accepted","dismissed"]);
     const path = element("input");
     path.placeholder = "Filter by file";
@@ -77,7 +88,7 @@ function gitFindings(info) {
     const list = element("div","","gitRows");
     content.append(list);
     function draw(limit=40) {
-      const matches = rows.filter(i=>(!kind.value || i.kind===kind.value) && (!state.value || i.review===state.value)
+      const matches = rows.filter(i=>(!pkg.value || i.package===pkg.value) && (!kind.value || i.kind===kind.value) && (!state.value || i.review===state.value)
         && (!days.value || i.date >= Date.now()/1000-86400*Number(days.value))
         && [i.path,i.other,i.previous].some(p=>p?.toLowerCase().includes(path.value.toLowerCase())));
       list.replaceChildren();
@@ -100,6 +111,6 @@ function gitFindings(info) {
     filters.oninput = ()=>draw();
     draw();
   }
-  for (const page of ["Overview","Timeline","Code map","Review"]) tabs.append(gitButton(page,()=>display(page)));
+  for (const page of ["Overview","Timeline","Changes","Code map","Packages","Review"]) tabs.append(gitButton(page,()=>display(page)));
   display("Overview");
 }

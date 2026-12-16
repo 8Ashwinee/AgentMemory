@@ -177,6 +177,9 @@ def test_stdio_and_http(project, tmp_path):
                 ("GET", "/api/git"),
                 ("POST", "/api/git/scan"),
                 ("POST", "/api/git/clear"),
+                ("POST", "/api/git/checkpoint"),
+                ("POST", "/api/git/compare"),
+                ("POST", "/api/git/lineage"),
             ):
                 with closing(HTTPConnection(server.host)) as conn:
                     conn.request(method, path)

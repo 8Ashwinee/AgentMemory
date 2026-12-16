@@ -1,4 +1,4 @@
-"""Verify one RC artifact pair across local builds, GitHub Actions and package indexes."""
+"""Verify one release artifact pair across local builds, GitHub Actions and package indexes."""
 
 import argparse
 import hashlib
@@ -26,8 +26,18 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def validate_channel():
+    channel = os.environ.get("RELEASE_CHANNEL", "rc")
+    require(channel in {"rc", "stable"}, "Unknown release channel")
+    part = r"(?:0|[1-9][0-9]*)"
+    suffix = r"rc[1-9][0-9]*" if channel == "rc" else ""
+    require(re.fullmatch(rf"{part}\.{part}\.{part}{suffix}", VERSION),
+            "Version does not match the selected release channel")
+    return channel
+
+
 def digests(directory):
-    require(re.fullmatch(r"\d+\.\d+\.\d+rc[1-9]\d*", VERSION), "Expected an RC version")
+    validate_channel()
     packages = {p.name for p in directory.iterdir() if p.name.endswith((".whl", ".tar.gz"))}
     require(packages == set(FILES), "Expected exactly the two candidate files")
     return {name: inspect_artifact(directory / name) for name in FILES}
@@ -70,7 +80,8 @@ def check_release(directory):
     require(ref["type"] == "commit" and ref["sha"] == os.environ["GITHUB_SHA"],
             "Release tag differs from validated commit")
     release = request_json(f"{api}/releases/tags/{tag}", github=True)
-    require(release["prerelease"] and not release["draft"], "Publish the GitHub pre-release first")
+    require(release["prerelease"] == (validate_channel() == "rc") and not release["draft"],
+            "Public GitHub release must match the selected channel")
     assets = {asset["name"]: asset for asset in release["assets"]}
     for name in (*FILES, "SHA256SUMS"):
         require(name in assets, "Missing GitHub release asset: " + name)

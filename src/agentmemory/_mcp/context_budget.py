@@ -34,6 +34,10 @@ def fit_context[Result: DecisionListResult](result: Result, byte_budget: int) ->
         "omitted_decisions": len(result.decisions),
         "omitted_review_decisions": len(review_indices),
     })
+    if isinstance(packed, ResumeResult) and packed.changes:
+        from .session_changes import shorten_changes
+        shorten_changes(packed, lambda: _fits(packed, byte_budget))
+
     if isinstance(packed, ResumeResult) and packed.checkpoint is not None and not _fits(packed, byte_budget):
         packed.checkpoint = None
         packed.checkpoint_omitted = True

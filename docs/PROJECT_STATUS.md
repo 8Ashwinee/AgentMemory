@@ -2,6 +2,10 @@
 
 Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
+## RC3 candidate
+
+Local development includes [checkpoint changes, scan comparisons, exact renames and workspaces](git-history-intelligence.md#rc3-workflows). Review [context measurements](git-context-benchmark.md), then follow the [release runbook](publishing.md). Hosted validation, a live client handoff and publication are separate milestones. [Stable criteria](stable-release-checklist.md).
+
 ## Completed
 
 - **RC2 launch** — [Announcement](https://github.com/emirhannavdar/AgentMemory/discussions/52), [walkthrough](redis-walkthrough.md) and [contribution map](../CONTRIBUTING.md#contribution-map). The local demo uses the published package and a disposable project. The [launch kit](launch.md) contains drafts for external communities.

@@ -8,10 +8,13 @@ import pytest
 
 @pytest.fixture
 def gate(monkeypatch):
+    monkeypatch.delenv("RELEASE_CHANNEL", raising=False)
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
     monkeypatch.setenv("GITHUB_SHA", "a" * 40)
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
-    return importlib.import_module("release_gate")
+    module = importlib.import_module("release_gate")
+    monkeypatch.setattr(module, "VERSION", "0.1.0rc3")
+    return module
 
 
 @pytest.fixture
@@ -76,6 +79,15 @@ def test_release_tag_and_assets(gate, pair, monkeypatch):
     monkeypatch.setattr(gate, "request_json", lambda url, github: {"object": tag} if "/git/" in url else release)
     monkeypatch.setattr(gate.urllib.request, "urlopen", lambda url, timeout: (pair / url).open("rb"))
     gate.check_release(pair)
+    monkeypatch.setenv("RELEASE_CHANNEL", "stable")
+    with monkeypatch.context() as patch:
+        patch.setattr(gate, "VERSION", "0.1.0")
+        with pytest.raises(ValueError):
+            gate.check_release(pair)
+        release["prerelease"] = False
+        gate.check_release(pair)
+        release["prerelease"] = True
+    monkeypatch.setenv("RELEASE_CHANNEL", "rc")
     tag["sha"] = "b" * 40
     with pytest.raises(ValueError):
         gate.check_release(pair)

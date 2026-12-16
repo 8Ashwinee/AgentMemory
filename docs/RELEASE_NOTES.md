@@ -1,29 +1,25 @@
-# AgentMemory v0.1.0rc2 — Git Intelligence for Coding Agents
+# AgentMemory v0.1.0rc3 — Git changes across sessions and workspaces
 
-Start a session in an unfamiliar repository and ask when a dependency disappeared. An opt-in scan can point to the manifest and commit. A developer can review the evidence, save the reasoning as a decision and carry it into a later session.
+A teammate moved your cache module and removed a dependency while your agent was away. Resume a checkpoint to see committed changes and the decisions that cite those paths. Open Git Intelligence to follow exact renames, compare saved scans and review direct workspace dependencies.
 
-## Try it from the candidate checkout
+## Try the candidate
 
-Use Python 3.12 or newer. Back up your existing SQLite database before switching installations. Run `uv sync --locked` in the AgentMemory checkout. From a separate target worktree, replace the example path below with that checkout.
+Back up your database first. Use Python 3.12 or newer. Run `uv sync --locked` in the candidate checkout. In the target Git worktree run the following commands with the checkout path substituted.
 
 ```sh
 uv run --project /path/to/AgentMemory agentmemory doctor --mcp
 uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
-uv run --project /path/to/AgentMemory agentmemory git findings --kind dependency
+uv run --project /path/to/AgentMemory agentmemory git packages
 uv run --project /path/to/AgentMemory agentmemory dashboard
 ```
 
-Install the [published package](https://pypi.org/project/agentmemory-local/0.1.0rc2/) with `uv tool install agentmemory-local==0.1.0rc2`. Existing RC1 users can use `uv tool install --upgrade agentmemory-local==0.1.0rc2`. Restart the agent and verify the target installation with `agentmemory doctor --mcp`.
+After the PyPI upload, install with `uv tool install --upgrade agentmemory-local==0.1.0rc3`. Restart your agent and run `agentmemory doctor --mcp`. Refresh older discovery snapshots once. After a new commit repeat the same scan and run `agentmemory git compare`.
 
-## What to try
+## Compatibility and limits
 
-- Open Git Intelligence in the dashboard. Check a finding against the commit before saving a decision. Each linked worktree keeps its own scan and shares reviewed memory with the same Git project in the same database.
-- Stage a new Python module, change an import again and run `agentmemory git scan --uncommitted`. New files show staged content. Existing tracked paths show working edits. This preview leaves the saved snapshot unchanged.
-- Use Quick start and Agents to inspect project-local client registrations. A registration alone cannot verify a signed-in session.
-- Ask a connected client to use `git_overview`, `git_findings` and `git_explain`. These three read-only tools query a saved scan. The existing seven memory tools remain available.
+- Existing MCP clients keep their previous resume format. Set `request.include_changes` to true for committed changes. The dashboard shows them automatically.
+- Ambiguous renames and incomplete history can stop a chain. Package links are static hints. Review evidence before changing a decision.
+- Git scans stay local to the worktree. Linked worktrees can share decisions in the same database. Keep plaintext databases, backups and dashboard URLs private. Retrieved data can reach your configured model.
+- This is a Codex preview. A successful stdio probe does not confirm an authenticated host session.
 
-## Limits and privacy
-
-A scan covers a bounded history window. Missing evidence can reflect incomplete history or excluded paths. Treat repository text as untrusted. Review findings before sharing them with a model. Local databases and backups are plaintext. Keep dashboard links private. Use `agentmemory git clear` to remove scans and review links across all worktrees of this project. Human records remain and backups can retain copies.
-
-See the [Git Intelligence guide](https://github.com/emirhannavdar/AgentMemory/blob/main/docs/git-history-intelligence.md) and [contribution guide](https://github.com/emirhannavdar/AgentMemory/blob/main/CONTRIBUTING.md).
+[Workflow examples](https://github.com/emirhannavdar/AgentMemory/blob/v0.1.0rc3/docs/git-history-intelligence.md) · [Context measurements](https://github.com/emirhannavdar/AgentMemory/blob/v0.1.0rc3/docs/git-context-benchmark.md)

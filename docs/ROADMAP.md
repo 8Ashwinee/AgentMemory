@@ -4,8 +4,8 @@
 
 | Area | Next outcome |
 | --- | --- |
-| Evidence | [Follow exact renames across commits](https://github.com/emirhannavdar/AgentMemory/issues/37) without conflating reused paths. |
-| Context | [Measure what survives small MCP budgets](https://github.com/emirhannavdar/AgentMemory/issues/36) and keep unknown reasons distinct from omitted answers. |
+| Evidence | [Extend exact rename fixtures](https://github.com/emirhannavdar/AgentMemory/issues/37) without conflating reused paths. |
+| Context | [Extend context measurements](https://github.com/emirhannavdar/AgentMemory/issues/36) and keep unknown reasons distinct from omitted answers. |
 | Coverage | Improve package-level evidence for monorepos and surface gaps in static analysis. |
 | Usability | Help newcomers reproduce a scan and inspect the evidence without sharing private repository data. |
 
@@ -13,7 +13,7 @@ Find [open contribution tasks](https://github.com/emirhannavdar/AgentMemory/issu
 
 ## Current preview milestone
 
-Git discovery shipped in [RC2](https://pypi.org/project/agentmemory-local/0.1.0rc2/). Next, validate larger mixed-language histories, measure omitted citations under tight budgets and improve recognition of renamed modules. Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
+Git discovery shipped in [RC2](https://pypi.org/project/agentmemory-local/0.1.0rc2/). RC3 adds workspace maps, exact rename chains, scan comparisons and checkpoint changes. Extend the [budget benchmark](git-context-benchmark.md) to larger mixed-language histories and check the [stable criteria](stable-release-checklist.md). Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
 
 RC2 includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. See the release evidence and outstanding client checks in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
 

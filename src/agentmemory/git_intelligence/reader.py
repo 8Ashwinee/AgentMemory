@@ -69,7 +69,7 @@ def decode(raw):
 def in_scope(path, prefix, quick):
     if prefix and not path.startswith(prefix + "/"):
         return False
-    return not quick or path.split("/")[-1] in {"package.json", "pyproject.toml"}
+    return not quick or path.split("/")[-1] in {"package.json", "pyproject.toml", "pnpm-workspace.yaml"}
 
 
 class Reader:

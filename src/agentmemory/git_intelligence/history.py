@@ -36,6 +36,7 @@ def changes(tokens, reader, prefix, exclude):
             for p in (path, first)
         )
         if not valid or any(m not in (b"000000", b"100644", b"100755") for m in (before, after)):
+            reader.metrics["skipped_changes"] = reader.metrics.get("skipped_changes", 0) + 1
             reader.gaps.add("Excluded changes")
             continue
         files.append(
@@ -90,12 +91,14 @@ def read_batch(reader, commits, prefix, exclude):
         body = decode(tokens[i + 2][:4096])
         target = re.search(r"(?im)^This reverts commit ([a-f0-9]{40,64})\.?", body)
         reason = re.search(r"(?im)^Reason: (.+)$", body)
+        skipped = reader.metrics.get("skipped_changes", 0)
         files = changes(tokens[i + 3 : stop], reader, prefix, exclude)
         if len(files) > 500:
             reader.gaps.add("Large change truncated")
         yield (
             oid,
             dict(
+                excluded=skipped != reader.metrics.get("skipped_changes", 0),
                 subject=subject,
                 target=target[1] if target else None,
                 reason=safe(reason[1]) if reason else "",

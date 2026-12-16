@@ -4,7 +4,7 @@ function resumeButton(checkpoint) {
   button.title = "Copy a prompt to resume this checkpoint in a new agent session";
   button.onclick = async () => {
     const prompt = "Use AgentMemory session_resume with checkpoint_id " + checkpoint.id +
-      ". Summarize the next step and flag any decisions that need review.";
+      " and include_changes=true. Summarize the next step and flag any decisions that need review.";
     try {
       await navigator.clipboard.writeText(prompt);
       if (dialog.open) {
