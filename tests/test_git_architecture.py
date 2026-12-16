@@ -1,6 +1,7 @@
 import asyncio
-from dataclasses import replace
 import json
+import os
+import subprocess
 import sys
 
 from mcp import Client, StdioServerParameters
@@ -12,9 +13,10 @@ from typer.testing import CliRunner
 from agentmemory._mcp.launch import server_args
 from agentmemory.cli import app
 from agentmemory.dashboard.data import Dashboard
+from agentmemory.git_intelligence.architecture.graph import MAX_CYCLE_VISITS, _latest_commits, find_cycles
 from agentmemory.git_intelligence.architecture.service import analyze
 from agentmemory.git_intelligence.reader import ScanError
-from agentmemory.git_intelligence.service import scan
+from agentmemory.git_intelligence.service import report as raw_report, scan
 from agentmemory.project import resolve_git_project
 
 
@@ -22,6 +24,50 @@ def put(root, path, text):
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
+
+
+def commit_at(root, message, timestamp):
+    env = os.environ.copy()
+    env["GIT_AUTHOR_DATE"] = f"@{timestamp} +0000"
+    env["GIT_COMMITTER_DATE"] = f"@{timestamp} +0000"
+    subprocess.check_output(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.name=Example",
+            "-c",
+            "user.email=user@example.org",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.autocrlf=false",
+            "add",
+            "-A",
+        ],
+        env=env,
+    )
+    subprocess.check_output(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.name=Example",
+            "-c",
+            "user.email=user@example.org",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.autocrlf=false",
+            "commit",
+            "-qm",
+            message,
+        ],
+        env=env,
+    )
+    return git(root, "rev-parse", "HEAD")
 
 
 def by_kind(report, kind):
@@ -50,7 +96,9 @@ def test_single_package_layers_entry_points_isolated_and_cli(project, monkeypatc
     assert report["summary"]["packages"] == 1
     assert report["summary"]["modules"] == 4
     assert report["summary"]["isolated_modules"] == 1
+    assert report["summary"]["has_cycles"] is False
     assert report["summary"]["cycles"] == 0
+    assert report["summary"]["cycles_incomplete"] is False
 
     modules = {m["path"]: m for m in by_kind(report, "module")}
     assert set(modules) == {"cli.py", "service.py", "store.py", "services/orphan.py"}
@@ -150,6 +198,9 @@ def test_cycles_same_named_modules_and_missing_imports(project):
     scan(project)
 
     report = analyze(project)
+    assert report["summary"]["has_cycles"] is True
+    assert report["summary"]["cyclic_components"] == 2
+    assert report["summary"]["cyclic_nodes"] == 4
     cycles = by_kind(report, "cycle")
     pkg_cycle = next(c for c in cycles if c["scope"] == "package")
     mod_cycle = next(c for c in cycles if c["scope"] == "module")
@@ -173,6 +224,125 @@ def test_cycles_same_named_modules_and_missing_imports(project):
     assert ambiguous["candidates"] == ["alpha/utils.py", "beta/utils.py"]
     missing = next(u for u in unresolved if u["path"] == "a.py" and u["target"] == "missing_lib")
     assert missing["scope"] == "module" and missing["basis"] == "inferred"
+
+
+def test_full_dotted_import_validation_prevents_false_edges_and_cycles(project):
+    root = project.directory
+    put(root, "pyproject.toml", '[project]\nname="app"\ndependencies=["thirdparty"]\n')
+    put(root, "local/utils.py", "import app\n")
+    put(root, "app.py", "import thirdparty.utils\n")
+    put(root, "consumer.py", "import local.utils\n")
+    put(root, "missing_user.py", "import unknownpkg.utils\n")
+    commit(root, "feat: dotted import validation fixture")
+    scan(project)
+
+    # Confirm the saved scan itself still contains source.py's stem-only import candidate.
+    raw_imports = raw_report(project, kind="import")["items"]
+    assert any(r["path"] == "app.py" and r["other"] == "local/utils.py" and r["module"] == "thirdparty.utils" for r in raw_imports)
+
+    report = analyze(project)
+    edges = {(e["source"], e["target"]) for e in by_kind(report, "module_edge")}
+    assert ("consumer.py", "local/utils.py") in edges
+    assert ("local/utils.py", "app.py") in edges
+    assert ("app.py", "local/utils.py") not in edges
+    assert ("missing_user.py", "local/utils.py") not in edges
+    assert report["summary"]["has_cycles"] is False
+    assert not by_kind(report, "cycle")
+
+    unresolved = by_kind(report, "unresolved")
+    assert not any(u["path"] == "app.py" and u["target"] == "thirdparty.utils" for u in unresolved)
+    assert any(u["path"] == "missing_user.py" and u["target"] == "unknownpkg.utils" for u in unresolved)
+
+
+def test_cycle_presence_on_13_node_ring_and_13_layer_branching_graph(project):
+    # 1. Real 13-node ring exceeding default MAX_CYCLE_LENGTH=12 must still report cycle presence.
+    root = project.directory
+    for idx in range(13):
+        nxt = (idx + 1) % 13
+        put(root, f"ring_{idx:02d}.py", f"import ring_{nxt:02d}\n")
+    commit(root, "feat: 13-node cycle ring")
+    scan(project)
+
+    ring_report = analyze(project)
+    summary = ring_report["summary"]
+    assert summary["has_cycles"] is True
+    assert summary["cyclic_components"] == 1
+    assert summary["cyclic_nodes"] == 13
+    assert summary["cycle_examples"] == 0
+    assert summary["cycles_incomplete"] is True
+    assert "length_limit" in summary["cycle_truncation_reasons"]
+    assert all(m["in_cycle"] is True and m["layer"] == "unclassified" for m in by_kind(ring_report, "module"))
+
+    # 2. 13-layer branching graph (2^13 paths inside one 26-node SCC) must stay bounded by DFS visit cap.
+    nodes = [f"L{layer:02d}_{branch}" for layer in range(13) for branch in (0, 1)]
+    edges = []
+    for layer in range(13):
+        nxt_layer = (layer + 1) % 13
+        for b1 in (0, 1):
+            for b2 in (0, 1):
+                edges.append({"source": f"L{layer:02d}_{b1}", "target": f"L{nxt_layer:02d}_{b2}"})
+
+    first = find_cycles(nodes, edges)
+    second = find_cycles(nodes, edges)
+    assert first == second
+    assert first["has_cycles"] is True
+    assert first["cyclic_components"] == 1
+    assert len(first["cyclic_nodes"]) == 26
+    assert first["incomplete"] is True
+    assert first["visits"] <= MAX_CYCLE_VISITS
+    assert "visit_limit" in first["reasons"] or "length_limit" in first["reasons"]
+
+    # Also verify visit_limit directly on a 6-layer branching SCC (length 6 < 12) with bounded visits.
+    short_nodes = [f"S{layer}_{branch}" for layer in range(6) for branch in (0, 1)]
+    short_edges = [
+        {"source": f"S{layer}_{b1}", "target": f"S{(layer + 1) % 6}_{b2}"}
+        for layer in range(6)
+        for b1 in (0, 1)
+        for b2 in (0, 1)
+    ]
+    bounded = find_cycles(short_nodes, short_edges, max_cycles=200, max_length=12, max_visits=60)
+    assert bounded["has_cycles"] is True
+    assert bounded["cyclic_components"] == 1
+    assert len(bounded["cyclic_nodes"]) == 12
+    assert bounded["visits"] == 60
+    assert bounded["incomplete"] is True
+    assert "visit_limit" in bounded["reasons"]
+
+
+def test_latest_commits_uses_topo_order_for_same_second_and_reversed_clocks(project):
+    # Unit check: rowid/topo order wins over larger SHA, later timestamp, and derived events.
+    rows = [
+        {"freshness": "historical", "kind": "inverse", "path": "a.py", "commit": "a" * 40, "date": 9999},
+        {"freshness": "historical", "kind": "dependency", "path": "pyproject.toml", "commit": "d" * 40, "date": 9999},
+        {"freshness": "historical", "kind": "change", "action": "M", "path": "a.py", "commit": "0" * 40, "date": 100},
+        {"freshness": "historical", "kind": "change", "action": "A", "path": "a.py", "commit": "f" * 40, "date": 999},
+    ]
+    assert _latest_commits(rows) == {"a.py": "0" * 40}
+
+    # Integration check on a real Git repo with same-second AND reversed-clock commits.
+    root = project.directory
+    put(root, "pyproject.toml", '[project]\nname="clocktest"\ndependencies=[]\n')
+    put(root, "b.py", "VAL = 1\n")
+    put(root, "a.py", "VAL = 0\n")
+    commit_at(root, "feat: seed", 1700000100)
+
+    # Same second as seed commit.
+    put(root, "b.py", "VAL = 2\n")
+    put(root, "a.py", "import b\nVAL = 1\n")
+    same_second_sha = commit_at(root, "feat: same second edit", 1700000100)
+
+    # Reversed clock (earlier timestamp than both parent commits!).
+    put(root, "a.py", "import b\nVAL = 2\n")
+    reversed_clock_sha = commit_at(root, "fix: reversed clock edit", 1700000050)
+
+    scan(project)
+    report = analyze(project)
+    modules = {m["path"]: m for m in by_kind(report, "module")}
+    assert modules["a.py"]["commit"] == reversed_clock_sha
+    assert modules["b.py"]["commit"] == same_second_sha
+
+    edge = next(e for e in by_kind(report, "module_edge") if e["source"] == "a.py" and e["target"] == "b.py")
+    assert edge["commit"] == reversed_clock_sha
 
 
 def test_stale_missing_invalid_deterministic_and_readonly(project):
@@ -221,13 +391,16 @@ def test_stale_missing_invalid_deterministic_and_readonly(project):
     assert snapshot()[0] == before[0]
 
 
-def test_independent_clone_and_mcp_small_budget(project, tmp_path):
+def test_independent_clone_and_mcp_1024_8192_budgets(project, tmp_path):
     root = project.directory
-    put(root, "a.py", "import b\nimport missing_dep\n")
-    put(root, "b.py", "import a\n")
-    for idx in range(8):
+    # 3-node cycle with longer paths so full edges exceed 1024B while compact cycle fits intact.
+    put(root, "services/billing/invoice.py", "import services.billing.ledger\nimport missing_dep\n")
+    put(root, "services/billing/ledger.py", "import services.billing.audit\n")
+    put(root, "services/billing/audit.py", "import services.billing.invoice\n")
+    put(root, "entry_app.py", "import services.billing.invoice\n")
+    for idx in range(6):
         put(root, f"mod_{idx}.py", f"VAL = {idx}\n")
-    commit(root, "feat: architecture fixture")
+    oid = commit(root, "feat: 3-node billing cycle fixture")
     scan(project)
 
     clone = tmp_path / "independent-clone"
@@ -250,22 +423,84 @@ def test_independent_clone_and_mcp_small_budget(project, tmp_path):
             assert "git_architecture" in tools
             assert tools["git_architecture"].annotations.read_only_hint is True
 
+            # 1,024-byte budget: compact cycle must fit at items[0] with nodes, scope, commit and abbreviation flag.
             small = await client.call_tool("git_architecture", {"byte_budget": 1024})
             assert not small.is_error
-            text = small.content[0].text
-            assert len(text.encode("utf-8")) <= 1024
-            payload = small.structured_content
-            assert payload["items"] and payload["omitted"] > 0
-            # Cycles and unresolved links take priority over lower-priority items.
-            assert payload["items"][0]["kind"] == "cycle"
+            small_text = small.content[0].text
+            assert len(small_text.encode("utf-8")) <= 1024
+            small_payload = json.loads(small_text)
+            assert small_payload == small.structured_content
+            assert small_payload["items"] and small_payload["omitted"] > 0
+            first_cycle = small_payload["items"][0]
+            assert first_cycle["kind"] == "cycle"
+            assert first_cycle["scope"] == "module"
+            assert first_cycle["commit"] == oid
+            assert first_cycle["nodes"] == [
+                "services/billing/audit.py",
+                "services/billing/invoice.py",
+                "services/billing/ledger.py",
+                "services/billing/audit.py",
+            ]
+            assert first_cycle["details_abbreviated"] is True
+            assert first_cycle["edge_count"] == 3
+            assert "edges" not in first_cycle
+            assert small_payload.get("cycles_incomplete") or small_payload.get("summary", {}).get("cycles_incomplete")
 
+            # 8,192-byte budget: full cycle with edges precedes unresolved, entry_point, layer, package, module_edge, module.
             full = await client.call_tool("git_architecture", {"byte_budget": 8192})
             assert not full.is_error
-            assert len(full.content[0].text.encode("utf-8")) <= 8192
-            assert any(i["kind"] == "unresolved" for i in full.structured_content["items"])
+            full_text = full.content[0].text
+            assert len(full_text.encode("utf-8")) <= 8192
+            full_payload = json.loads(full_text)
+            assert full_payload == full.structured_content
+            kinds = [i["kind"] for i in full_payload["items"]]
+            assert kinds[0] == "cycle"
+            assert len(full_payload["items"][0]["edges"]) == 3
+            assert not full_payload["items"][0].get("details_abbreviated")
+            order = ["cycle", "unresolved", "entry_point", "layer", "package", "module_edge", "module"]
+            seen_positions = [order.index(k) for k in kinds if k in order]
+            assert seen_positions == sorted(seen_positions)
+            assert "unresolved" in kinds and "entry_point" in kinds
 
             invalid = await client.call_tool("git_architecture", {"package": "../bad"})
             assert invalid.is_error
 
     asyncio.run(exercise())
     assert project.database.read_bytes() == db_before
+
+
+def test_oversized_cycle_omitted_at_1024_without_false_negative(project, tmp_path):
+    root = project.directory
+    # 10-node cycle with deep realistic paths (>70 chars each, short segments <40 chars) so even
+    # the abbreviated cycle cannot fit in 1,024 bytes.
+    prefix = "packages/billing/domain/accounting/ledger/workflows/steps"
+    for idx in range(10):
+        nxt = (idx + 1) % 10
+        put(root, f"{prefix}/stage_{idx:02d}/handler_{idx:02d}.py", f"import handler_{nxt:02d}\n")
+    commit(root, "feat: oversized cycle")
+    scan(project)
+    unbudgeted = analyze(project)
+    assert unbudgeted["summary"]["has_cycles"] is True
+    assert unbudgeted["summary"]["cycle_examples"] == 1
+
+    async def exercise():
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=server_args(root, project.database),
+            cwd=tmp_path,
+            env={"AGENTMEMORY_USAGE": "0"},
+        )
+        async with Client(params, read_timeout_seconds=20) as client:
+            small = await client.call_tool("git_architecture", {"byte_budget": 1024})
+            assert not small.is_error
+            text = small.content[0].text
+            assert len(text.encode("utf-8")) <= 1024
+            payload = json.loads(text)
+            assert not any(i["kind"] == "cycle" for i in payload["items"])
+            assert payload["omitted"] > 0
+            assert payload.get("has_cycles") is True
+            assert payload.get("omitted_cycles", 0) >= 1
+            assert payload.get("cycles_incomplete") is True
+            assert "byte_budget" in payload.get("cycle_truncation_reasons", [])
+
+    asyncio.run(exercise())

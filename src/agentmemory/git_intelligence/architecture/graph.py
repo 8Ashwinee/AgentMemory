@@ -7,8 +7,10 @@ import sys
 from packaging.utils import canonicalize_name
 
 SUPPORTED_LANGUAGES = {"Python", "JavaScript", "TypeScript"}
+DERIVED_HISTORY_KINDS = {"dependency", "inverse", "merge", "review", "activity", "pair"}
 MAX_CYCLES = 25
 MAX_CYCLE_LENGTH = 12
+MAX_CYCLE_VISITS = 5000
 
 
 def _normalize_dep(name: str) -> set[str]:
@@ -22,19 +24,18 @@ def _normalize_dep(name: str) -> set[str]:
 
 
 def _latest_commits(rows: list[dict]) -> dict[str, str]:
-    latest: dict[str, tuple[int, str]] = {}
+    """Select the first real file change per path in --topo-order / rowid order."""
+    latest: dict[str, str] = {}
     for row in rows:
         if row.get("freshness") != "historical":
             continue
+        if row.get("kind") in DERIVED_HISTORY_KINDS or not isinstance(row.get("action"), str):
+            continue
         path = row.get("path")
         oid = row.get("commit")
-        date = row.get("date", -1)
-        if not path or not oid:
-            continue
-        current = latest.get(path)
-        if current is None or (date, oid) > current:
-            latest[path] = (date, oid)
-    return {path: oid for path, (_, oid) in latest.items()}
+        if path and oid and path not in latest:
+            latest[path] = oid
+    return latest
 
 
 def _module_parts(path: str, pkg_root: str) -> tuple[str, ...]:
@@ -115,8 +116,9 @@ def find_cycles(
     *,
     max_cycles: int = MAX_CYCLES,
     max_length: int = MAX_CYCLE_LENGTH,
-) -> tuple[list[list[str]], set[str], bool]:
-    """Find canonical elementary cycles deterministically within bounded limits."""
+    max_visits: int = MAX_CYCLE_VISITS,
+) -> dict:
+    """Detect exact cyclic SCCs and enumerate canonical cycle examples within bounded limits."""
     adjacency: dict[str, list[str]] = defaultdict(list)
     for edge in edges:
         src, dst = edge["source"], edge["target"]
@@ -127,55 +129,92 @@ def find_cycles(
 
     sccs = _tarjan_sccs(nodes, adjacency)
     cyclic_nodes: set[str] = set()
+    cyclic_components = 0
     cycles: list[list[str]] = []
-    capped = False
+    reasons: set[str] = set()
+    visits = 0
 
     for comp in sccs:
         if len(comp) == 1:
             u = comp[0]
             if u in adjacency.get(u, []):
                 cyclic_nodes.add(u)
+                cyclic_components += 1
                 if len(cycles) < max_cycles:
                     cycles.append([u, u])
                 else:
-                    capped = True
+                    reasons.add("count_limit")
             continue
+
         cyclic_nodes.update(comp)
+        cyclic_components += 1
+        if len(cycles) >= max_cycles:
+            reasons.add("count_limit")
+            continue
+        if visits >= max_visits:
+            reasons.add("visit_limit")
+            continue
+
         comp_set = set(comp)
         for start in comp:
             if len(cycles) >= max_cycles:
-                capped = True
+                reasons.add("count_limit")
+                break
+            if visits >= max_visits:
+                reasons.add("visit_limit")
                 break
             path = [start]
             visited = {start}
 
             def dfs(current: str) -> None:
-                nonlocal capped
-                if len(cycles) >= max_cycles:
-                    capped = True
-                    return
+                nonlocal visits
                 for nxt in adjacency.get(current, []):
                     if nxt not in comp_set or nxt < start:
                         continue
+                    if len(cycles) >= max_cycles:
+                        reasons.add("count_limit")
+                        return
+                    if visits >= max_visits:
+                        reasons.add("visit_limit")
+                        return
+                    visits += 1
                     if nxt == start:
                         cycles.append([*path, start])
                         if len(cycles) >= max_cycles:
-                            capped = True
+                            reasons.add("count_limit")
                             return
-                    elif nxt not in visited and len(path) < max_length:
-                        visited.add(nxt)
-                        path.append(nxt)
-                        dfs(nxt)
-                        path.pop()
-                        visited.remove(nxt)
+                    elif nxt not in visited:
+                        if len(path) < max_length:
+                            visited.add(nxt)
+                            path.append(nxt)
+                            dfs(nxt)
+                            path.pop()
+                            visited.remove(nxt)
+                        else:
+                            reasons.add("length_limit")
 
             dfs(start)
 
     cycles.sort(key=lambda c: (len(c), c))
-    return cycles, cyclic_nodes, capped
+    return {
+        "cycles": cycles,
+        "cyclic_nodes": cyclic_nodes,
+        "cyclic_components": cyclic_components,
+        "has_cycles": bool(cyclic_nodes),
+        "incomplete": bool(reasons),
+        "reasons": sorted(reasons),
+        "visits": visits,
+    }
 
 
-def build_graph(rows: list[dict], head: str) -> dict:
+def build_graph(
+    rows: list[dict],
+    head: str,
+    *,
+    max_cycles: int = MAX_CYCLES,
+    max_length: int = MAX_CYCLE_LENGTH,
+    max_visits: int = MAX_CYCLE_VISITS,
+) -> dict:
     """Extract deterministic package and module dependency graphs from scan rows."""
     commits = _latest_commits(rows)
 
@@ -316,7 +355,7 @@ def build_graph(rows: list[dict], head: str) -> dict:
             }
         )
 
-    # 5. Per-package module suffix indices & Python import resolution
+    # 5. Per-package module suffix indices & validated Python import resolution
     modules_by_pkg: dict[str, list[dict]] = defaultdict(list)
     for mod in modules_by_path.values():
         modules_by_pkg[mod["package"]].append(mod)
@@ -332,10 +371,16 @@ def build_graph(rows: list[dict], head: str) -> dict:
         src = row["path"]
         dst = row.get("other", "")
         mod_name = row.get("module", "")
-        if src in modules_by_path and mod_name:
-            emitted_imports[(src, mod_name)] = dst
         if src not in modules_by_path or dst not in modules_by_path or src == dst:
             continue
+        pkg = modules_by_path[src]["package"]
+        if modules_by_path[dst]["package"] != pkg:
+            continue
+        # Validate the full dotted import path against modules in the same package so
+        # stem-only matches from source.py (e.g. thirdparty.utils -> local/utils.py) are rejected.
+        if suffixes_by_pkg.get(pkg, {}).get(mod_name, []) != [dst]:
+            continue
+        emitted_imports[(src, mod_name)] = dst
         edge_key = (src, dst, mod_name)
         if edge_key in seen_mod_edges:
             continue
@@ -343,7 +388,7 @@ def build_graph(rows: list[dict], head: str) -> dict:
         module_edges.append(
             {
                 "kind": "module_edge",
-                "package": modules_by_path[src]["package"],
+                "package": pkg,
                 "source": src,
                 "target": dst,
                 "module": mod_name,
@@ -420,15 +465,22 @@ def build_graph(rows: list[dict], head: str) -> dict:
     module_edges.sort(key=lambda e: (e["package"], e["source"], e["target"], e["module"]))
     unresolved.sort(key=lambda u: (u["scope"], u["package"], u["path"], u["target"], u["reason"]))
 
-    # 6. Cycles at package and module level
+    # 6. Exact cyclic SCC detection + bounded elementary cycle enumeration
     pkg_names_sorted = sorted(raw_packages)
-    pkg_raw_cycles, cyclic_packages, pkg_cycles_capped = find_cycles(pkg_names_sorted, package_edges)
+    pkg_cycle_info = find_cycles(
+        pkg_names_sorted,
+        package_edges,
+        max_cycles=max_cycles,
+        max_length=max_length,
+        max_visits=max_visits,
+    )
+    cyclic_packages = pkg_cycle_info["cyclic_nodes"]
     pkg_edge_map: dict[tuple[str, str], dict] = {}
     for edge in package_edges:
         pkg_edge_map.setdefault((edge["source"], edge["target"]), edge)
 
     cycles: list[dict] = []
-    for seq in pkg_raw_cycles:
+    for seq in pkg_cycle_info["cycles"]:
         edge_details = []
         bases = set()
         for src, dst in zip(seq, seq[1:]):
@@ -461,14 +513,29 @@ def build_graph(rows: list[dict], head: str) -> dict:
         mod_edge_map.setdefault((edge["source"], edge["target"]), edge)
 
     cyclic_modules: set[str] = set()
-    mod_cycles_capped = False
+    module_cycle_stats: dict[str, dict] = {}
+    remaining_visits = max_visits
     for pkg in sorted(modules_by_pkg):
         pkg_mod_paths = sorted(m["path"] for m in modules_by_pkg[pkg])
         pkg_mod_edges = [e for e in module_edges if e["package"] == pkg]
-        raw_mod_cycles, pkg_cyclic, capped = find_cycles(pkg_mod_paths, pkg_mod_edges)
-        cyclic_modules.update(pkg_cyclic)
-        mod_cycles_capped = mod_cycles_capped or capped
-        for seq in raw_mod_cycles:
+        mod_cycle_info = find_cycles(
+            pkg_mod_paths,
+            pkg_mod_edges,
+            max_cycles=max_cycles,
+            max_length=max_length,
+            max_visits=remaining_visits,
+        )
+        remaining_visits = max(0, remaining_visits - mod_cycle_info["visits"])
+        cyclic_modules.update(mod_cycle_info["cyclic_nodes"])
+        module_cycle_stats[pkg] = {
+            "has_cycles": mod_cycle_info["has_cycles"],
+            "cyclic_components": mod_cycle_info["cyclic_components"],
+            "cyclic_nodes": len(mod_cycle_info["cyclic_nodes"]),
+            "listed": len(mod_cycle_info["cycles"]),
+            "incomplete": mod_cycle_info["incomplete"],
+            "reasons": mod_cycle_info["reasons"],
+        }
+        for seq in mod_cycle_info["cycles"]:
             edge_details = []
             for src, dst in zip(seq, seq[1:]):
                 edge = mod_edge_map[(src, dst)]
@@ -492,6 +559,18 @@ def build_graph(rows: list[dict], head: str) -> dict:
                     "reason": f"Directed dependency cycle across {len(seq) - 1} modules",
                 }
             )
+
+    cycle_stats = {
+        "package": {
+            "has_cycles": pkg_cycle_info["has_cycles"],
+            "cyclic_components": pkg_cycle_info["cyclic_components"],
+            "cyclic_nodes": len(pkg_cycle_info["cyclic_nodes"]),
+            "listed": len(pkg_cycle_info["cycles"]),
+            "incomplete": pkg_cycle_info["incomplete"],
+            "reasons": pkg_cycle_info["reasons"],
+        },
+        "module_by_package": module_cycle_stats,
+    }
 
     # 7. Degrees
     pkg_in: dict[str, int] = defaultdict(int)
@@ -591,15 +670,19 @@ def build_graph(rows: list[dict], head: str) -> dict:
                 }
             )
 
-    entry_points.sort(key=lambda e: (e["scope"], 0 if e["basis"] == "observed" else 1, e["package"], e["path"], e.get("target", "")))
+    entry_points.sort(
+        key=lambda e: (e["scope"], 0 if e["basis"] == "observed" else 1, e["package"], e["path"], e.get("target", ""))
+    )
 
     notes: list[str] = []
     if has_js_ts_modules:
-        notes.append("JavaScript/TypeScript file-level imports are not parsed statically; package edges and manifest entries are used.")
+        notes.append(
+            "JavaScript/TypeScript file-level imports are not parsed statically; package edges and manifest entries are used."
+        )
     if unsupported_languages:
-        notes.append("Languages outside Python and JS/TS are excluded: " + ", ".join(sorted(unsupported_languages)) + ".")
-    if pkg_cycles_capped or mod_cycles_capped:
-        notes.append("Cycle listing reached the per-scope cap.")
+        notes.append(
+            "Languages outside Python and JS/TS are excluded: " + ", ".join(sorted(unsupported_languages)) + "."
+        )
 
     return {
         "packages": raw_packages,
@@ -607,6 +690,7 @@ def build_graph(rows: list[dict], head: str) -> dict:
         "modules": modules_by_path,
         "module_edges": module_edges,
         "cycles": cycles,
+        "cycle_stats": cycle_stats,
         "entry_points": entry_points,
         "unresolved": unresolved,
         "notes": notes,

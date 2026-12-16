@@ -20,6 +20,15 @@ KIND_PRIORITY = {
     "module": 7,
 }
 
+EMPTY_CYCLE_STATS = {
+    "has_cycles": False,
+    "cyclic_components": 0,
+    "cyclic_nodes": 0,
+    "listed": 0,
+    "incomplete": False,
+    "reasons": [],
+}
+
 
 def _json_size(obj: dict) -> int:
     return len(json.dumps(obj, ensure_ascii=False, indent=2).encode("utf-8"))
@@ -40,12 +49,35 @@ def _item_sort_key(item: dict) -> tuple:
     )
 
 
-def _package_rollups(graph: dict) -> dict[str, dict[str, int]]:
+def _abbreviate_cycle(item: dict) -> dict:
+    """Build a compact intact cycle record preserving nodes, scope and commit evidence."""
+    nodes = list(item.get("nodes", []))
+    edge_count = len(item.get("edges", [])) or max(0, len(nodes) - 1)
+    unit = "package" if item["scope"] == "package" else "module"
+    compact = {
+        "kind": "cycle",
+        "scope": item["scope"],
+        "nodes": nodes,
+        "basis": item["basis"],
+        "commit": item["commit"],
+        "edge_count": edge_count,
+        "details_abbreviated": True,
+        "reason": f"Cycle across {max(1, len(nodes) - 1)} {unit}s; edge details abbreviated for byte budget",
+    }
+    if item.get("package"):
+        compact["package"] = item["package"]
+    return compact
+
+
+def _package_rollups(graph: dict) -> dict[str, dict]:
+    mod_stats = graph.get("cycle_stats", {}).get("module_by_package", {})
     rollups = {
         pkg: {
             "modules": 0,
             "module_edges": 0,
-            "module_cycles": 0,
+            "module_cycles": mod_stats.get(pkg, EMPTY_CYCLE_STATS)["listed"],
+            "has_module_cycles": mod_stats.get(pkg, EMPTY_CYCLE_STATS)["has_cycles"],
+            "cyclic_modules": mod_stats.get(pkg, EMPTY_CYCLE_STATS)["cyclic_nodes"],
             "isolated_modules": 0,
             "unresolved_imports": 0,
         }
@@ -58,16 +90,13 @@ def _package_rollups(graph: dict) -> dict[str, dict[str, int]]:
             slot["isolated_modules"] += 1
     for edge in graph["module_edges"]:
         rollups[edge["package"]]["module_edges"] += 1
-    for cycle in graph["cycles"]:
-        if cycle["scope"] == "module" and cycle["package"] in rollups:
-            rollups[cycle["package"]]["module_cycles"] += 1
     for item in graph["unresolved"]:
         if item["scope"] == "module" and item["package"] in rollups:
             rollups[item["package"]]["unresolved_imports"] += 1
     return rollups
 
 
-def _package_item(pkg: dict, rollup: dict[str, int]) -> dict:
+def _package_item(pkg: dict, rollup: dict) -> dict:
     item = {
         "kind": "package",
         "package": pkg["package"],
@@ -125,6 +154,9 @@ def build_report(
     """Build an unbudgeted deterministic architecture report with package-first zoom."""
     rollups = _package_rollups(graph)
     all_packages = sorted(graph["packages"])
+    cycle_stats = graph.get("cycle_stats", {})
+    pkg_stats = cycle_stats.get("package", EMPTY_CYCLE_STATS)
+    mod_stats_by_pkg = cycle_stats.get("module_by_package", {})
 
     if package:
         level = "module"
@@ -149,6 +181,15 @@ def build_report(
             head=head,
         )
         layer_counts = Counter(m["layer"] for m in modules)
+
+        mod_stat = mod_stats_by_pkg.get(package, EMPTY_CYCLE_STATS)
+        pkg_in_cycle = bool(graph["packages"][package]["in_cycle"])
+        has_cycles = mod_stat["has_cycles"] or pkg_in_cycle
+        cyclic_components = mod_stat["cyclic_components"] + (1 if pkg_in_cycle else 0)
+        cyclic_nodes = mod_stat["cyclic_nodes"] + (1 if pkg_in_cycle else 0)
+        cycle_reasons = set(mod_stat["reasons"])
+        if pkg_in_cycle:
+            cycle_reasons.update(pkg_stats["reasons"])
     else:
         large_multi = len(all_packages) > 1 and (
             len(graph["modules"]) > module_limit or len(graph["module_edges"]) > edge_limit
@@ -158,6 +199,17 @@ def build_report(
         pkg_edges = list(graph["package_edges"])
         modules = list(graph["modules"].values())
         mod_edges = list(graph["module_edges"])
+
+        has_mod_cycles = any(s["has_cycles"] for s in mod_stats_by_pkg.values())
+        has_cycles = pkg_stats["has_cycles"] or has_mod_cycles
+        cyclic_components = pkg_stats["cyclic_components"] + sum(
+            s["cyclic_components"] for s in mod_stats_by_pkg.values()
+        )
+        cyclic_nodes = pkg_stats["cyclic_nodes"] + sum(
+            s["cyclic_nodes"] for s in mod_stats_by_pkg.values()
+        )
+        cycle_reasons = set(pkg_stats["reasons"])
+
         if level == "package":
             cycles = [c for c in graph["cycles"] if c["scope"] == "package"]
             entries = [e for e in graph["entry_points"] if e["scope"] == "package" or e["via"] == "manifest"]
@@ -167,6 +219,8 @@ def build_report(
                 layers["package"], scope="package", package="", commits=pkg_commits, head=head
             )
             layer_counts = Counter(graph["packages"][k]["layer"] for k in selected_packages)
+            if has_mod_cycles:
+                cycle_reasons.add("package_overview")
         else:
             cycles = list(graph["cycles"])
             entries = list(graph["entry_points"])
@@ -183,6 +237,8 @@ def build_report(
                     )
                 )
             layer_counts = Counter(m["layer"] for m in modules)
+            for stat in mod_stats_by_pkg.values():
+                cycle_reasons.update(stat["reasons"])
 
     items: list[dict] = []
     items.extend(cycles)
@@ -197,11 +253,18 @@ def build_report(
 
     items.sort(key=_item_sort_key)
 
+    sorted_reasons = sorted(cycle_reasons)
     notes = list(graph["notes"])
     if level == "package":
         notes.insert(
             0,
             "Large multi-package graph summarized at package level. Filter with package to inspect modules.",
+        )
+    if sorted_reasons:
+        notes.append(
+            "Cycle examples are incomplete ("
+            + ", ".join(sorted_reasons)
+            + "). Cycle presence and cyclic node counts come from exact SCC analysis."
         )
 
     result = dict(base)
@@ -218,8 +281,15 @@ def build_report(
         "modules": len(modules),
         "package_edges": len(pkg_edges),
         "module_edges": len(mod_edges),
+        "has_cycles": has_cycles,
+        "cyclic_components": cyclic_components,
+        "cyclic_nodes": cyclic_nodes,
         "cycles": len(cycles),
+        "cycle_examples": len(cycles),
         "total_cycles": len(graph["cycles"]) if not package else len(cycles),
+        "omitted_cycles": 0,
+        "cycles_incomplete": bool(sorted_reasons),
+        "cycle_truncation_reasons": sorted_reasons,
         "entry_points": len(entries),
         "isolated_modules": sum(1 for m in modules if m["isolated"]),
         "unresolved": len(unresolved),
@@ -232,43 +302,126 @@ def build_report(
     return result
 
 
+def _finalize_cycle_metadata(
+    report: dict,
+    *,
+    has_cycles: bool,
+    base_incomplete: bool,
+    base_reasons: set[str],
+    kept_cycles: int,
+    omitted_cycles: int,
+    abbreviated_cycles: bool,
+) -> dict:
+    reasons = set(base_reasons)
+    if omitted_cycles > 0 or abbreviated_cycles:
+        reasons.add("byte_budget")
+    incomplete = base_incomplete or omitted_cycles > 0 or abbreviated_cycles
+
+    out = dict(report)
+    if "summary" in out:
+        summary = dict(out["summary"])
+        summary["cycles"] = kept_cycles
+        summary["cycle_examples"] = kept_cycles
+        summary["omitted_cycles"] = omitted_cycles
+        summary["cycles_incomplete"] = incomplete
+        summary["cycle_truncation_reasons"] = sorted(reasons)
+        out["summary"] = summary
+    else:
+        if has_cycles:
+            out["has_cycles"] = True
+        if omitted_cycles > 0:
+            out["omitted_cycles"] = omitted_cycles
+        if incomplete:
+            out["cycles_incomplete"] = True
+            if reasons:
+                out["cycle_truncation_reasons"] = sorted(reasons)
+    return out
+
+
 def pack(data: dict, budget: int | None) -> dict:
-    """Fit intact architecture items into a UTF-8 byte budget and report omissions."""
+    """Fit intact architecture items into a UTF-8 byte budget without false cycle negatives."""
     rows = list(data.get("items", []))
     if budget is None:
         return dict(data, items=rows, omitted=0)
 
-    report = dict(data, items=[], omitted=len(rows))
     current = measurement.get()
     if current is not None:
         current.before_bytes = _json_size(dict(data, omitted=0))
 
-    first_cost = 0
-    if rows:
-        first_encoded = json.dumps(rows[0], ensure_ascii=False, indent=2)
-        first_cost = len(first_encoded.encode("utf-8")) + 4 * (first_encoded.count("\n") + 1) + 2
-    min_headroom = min(max(0, budget - 320), max(420, first_cost + 16)) if rows else 0
-    if _json_size(report) > budget - min_headroom:
-        report.pop("notes", None)
-        report.pop("packages", None)
-    if _json_size(report) > budget - min_headroom:
-        report.pop("scope", None)
-    if _json_size(report) > budget - min_headroom:
-        report.pop("summary", None)
-    if _json_size(report) > budget:
+    summary = data.get("summary") or {}
+    has_cycles = bool(summary.get("has_cycles"))
+    base_incomplete = bool(summary.get("cycles_incomplete"))
+    base_reasons = set(summary.get("cycle_truncation_reasons") or [])
+    total_cycles = sum(1 for r in rows if r["kind"] == "cycle")
+
+    report = dict(data, items=[], omitted=len(rows))
+    if "summary" in report:
+        report["summary"] = dict(report["summary"])
+
+    def with_meta(
+        base_report: dict,
+        items_list: list[dict],
+        omitted_count: int,
+        kept_c: int,
+        abbreviated: bool,
+    ) -> dict:
+        candidate = dict(base_report, items=items_list, omitted=omitted_count)
+        return _finalize_cycle_metadata(
+            candidate,
+            has_cycles=has_cycles,
+            base_incomplete=base_incomplete,
+            base_reasons=base_reasons,
+            kept_cycles=kept_c,
+            omitted_cycles=max(0, total_cycles - kept_c),
+            abbreviated_cycles=abbreviated,
+        )
+
+    # Trim optional top-level metadata only as needed so the highest-priority record can fit.
+    def first_target_fits(base_report: dict) -> bool:
+        if not rows:
+            return _json_size(with_meta(base_report, [], 0, 0, False)) <= budget
+        first = rows[0]
+        if first["kind"] == "cycle":
+            if _json_size(with_meta(base_report, [first], len(rows) - 1, 1, False)) <= budget:
+                return True
+            compact = _abbreviate_cycle(first)
+            return _json_size(with_meta(base_report, [compact], len(rows) - 1, 1, True)) <= budget
+        return _json_size(with_meta(base_report, [first], len(rows) - 1, 0, False)) <= budget
+
+    for drop_group in (("notes", "packages"), ("scope",), ("summary",)):
+        if first_target_fits(report):
+            break
+        for key in drop_group:
+            report.pop(key, None)
+
+    if _json_size(with_meta(report, [], len(rows), 0, False)) > budget:
         report["gaps"] = ["Limited coverage. Inspect the local scan."]
 
-    used = _json_size(report)
-    for item in rows:
-        encoded = json.dumps(item, ensure_ascii=False, indent=2)
-        est = len(encoded.encode("utf-8")) + 4 * (encoded.count("\n") + 1) + 2
-        if used + est > budget + 32:
-            continue
-        candidate = dict(report, items=[*report["items"], item], omitted=report["omitted"] - 1)
-        new_size = _json_size(candidate)
-        if new_size <= budget:
-            report["items"].append(item)
-            report["omitted"] -= 1
-            used = new_size
+    kept: list[dict] = []
+    omitted = len(rows)
+    kept_cycles = 0
+    abbreviated_cycles = False
 
-    return report
+    for item in rows:
+        if item["kind"] == "cycle":
+            full_candidate = with_meta(report, [*kept, item], omitted - 1, kept_cycles + 1, abbreviated_cycles)
+            if _json_size(full_candidate) <= budget:
+                kept.append(item)
+                omitted -= 1
+                kept_cycles += 1
+                continue
+            compact = _abbreviate_cycle(item)
+            compact_candidate = with_meta(report, [*kept, compact], omitted - 1, kept_cycles + 1, True)
+            if _json_size(compact_candidate) <= budget:
+                kept.append(compact)
+                omitted -= 1
+                kept_cycles += 1
+                abbreviated_cycles = True
+            continue
+
+        candidate = with_meta(report, [*kept, item], omitted - 1, kept_cycles, abbreviated_cycles)
+        if _json_size(candidate) <= budget:
+            kept.append(item)
+            omitted -= 1
+
+    return with_meta(report, kept, omitted, kept_cycles, abbreviated_cycles)

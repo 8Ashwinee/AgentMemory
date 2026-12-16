@@ -22,6 +22,10 @@ function architectureSvg(nodes, edges, cyclicSet) {
 
   const width = 840;
   const colW = width / active.length;
+  const boxW = Math.min(176, Math.max(96, Math.round(colW - 76)));
+  const boxH = 26;
+  const halfW = boxW / 2;
+  const halfH = boxH / 2;
   const maxRows = Math.min(5, Math.max(...active.map(c => grouped[c].length)));
   const height = Math.max(150, 62 + maxRows * 42 + 24);
   const svg = make("svg", {
@@ -34,7 +38,7 @@ function architectureSvg(nodes, edges, cyclicSet) {
   const marker = make("marker", {
     id: "archArrow",
     viewBox: "0 0 10 10",
-    refX: "8",
+    refX: "10",
     refY: "5",
     markerWidth: "6",
     markerHeight: "6",
@@ -55,7 +59,7 @@ function architectureSvg(nodes, edges, cyclicSet) {
     visible.forEach((node, rowIdx) => {
       const cy = 58 + rowIdx * 40;
       const key = node.kind === "package" ? node.package : node.path;
-      positions.set(key, { x: cx, y: cy });
+      positions.set(key, { x: cx, y: cy, halfW, halfH });
     });
     if (grouped[col].length > 5) {
       const more = make("text", {
@@ -69,6 +73,32 @@ function architectureSvg(nodes, edges, cyclicSet) {
     }
   });
 
+  // Draw node boxes first so arrows terminate visibly outside the actual box boundary.
+  for (const [key, pos] of positions.entries()) {
+    const rect = make("rect", {
+      x: Math.round(pos.x - pos.halfW),
+      y: Math.round(pos.y - pos.halfH),
+      width: boxW,
+      height: boxH,
+      rx: 6,
+      class: "archNode",
+      "data-node": key,
+    });
+    const text = make("text", { x: pos.x, y: pos.y + 4, "text-anchor": "middle", class: "archNodeLabel" });
+    const short = key.length > 22 ? "…" + key.slice(-20) : key;
+    text.textContent = short;
+    svg.append(rect, text);
+  }
+
+  function boxExit(box, dx, dy, pad) {
+    const hw = box.halfW + pad;
+    const hh = box.halfH + pad;
+    const tx = dx !== 0 ? hw / Math.abs(dx) : Infinity;
+    const ty = dy !== 0 ? hh / Math.abs(dy) : Infinity;
+    const t = Math.min(tx, ty);
+    return { x: box.x + dx * t, y: box.y + dy * t };
+  }
+
   for (const edge of edges.slice(0, 40)) {
     const a = positions.get(edge.source);
     const b = positions.get(edge.target);
@@ -78,47 +108,73 @@ function architectureSvg(nodes, edges, cyclicSet) {
     const dy = b.y - a.y;
     const cls = isCycle ? "archEdge archEdgeCycle" : "archEdge";
     if (dx === 0) {
-      const side = dy > 0 ? 1 : -1;
-      const x = a.x + side * 46;
-      const d = "M " + x + " " + a.y + " Q " + (x + side * 26) + " " + Math.round((a.y + b.y) / 2) + " " + x + " " + b.y;
-      svg.append(make("path", { d, fill: "none", class: cls, "marker-end": "url(#archArrow)" }));
+      const side = dy >= 0 ? 1 : -1;
+      const sx = Math.round(a.x + side * (a.halfW + 2));
+      const sy = a.y;
+      const ex = Math.round(b.x + side * (b.halfW + 4));
+      const ey = b.y;
+      const ctrlX = Math.round(a.x + side * (a.halfW + 30));
+      const ctrlY = Math.round((a.y + b.y) / 2);
+      const d = "M " + sx + " " + sy + " Q " + ctrlX + " " + ctrlY + " " + ex + " " + ey;
+      svg.append(
+        make("path", {
+          d,
+          fill: "none",
+          class: cls,
+          "marker-end": "url(#archArrow)",
+          "data-source": edge.source,
+          "data-target": edge.target,
+          "data-start-x": sx,
+          "data-start-y": sy,
+          "data-end-x": ex,
+          "data-end-y": ey,
+        })
+      );
       continue;
     }
-    const dist = Math.hypot(dx, dy) || 1;
-    const pad = 42;
-    const x1 = a.x + (dx / dist) * Math.min(pad, dist * 0.35);
-    const y1 = a.y + (dy / dist) * Math.min(14, dist * 0.35);
-    const x2 = b.x - (dx / dist) * Math.min(pad, dist * 0.35);
-    const y2 = b.y - (dy / dist) * Math.min(14, dist * 0.35);
+    const startPt = boxExit(a, dx, dy, 2);
+    const endPt = boxExit(b, -dx, -dy, 4);
+    const x1 = Math.round(startPt.x);
+    const y1 = Math.round(startPt.y);
+    const x2 = Math.round(endPt.x);
+    const y2 = Math.round(endPt.y);
     svg.append(
       make("line", {
-        x1: Math.round(x1),
-        y1: Math.round(y1),
-        x2: Math.round(x2),
-        y2: Math.round(y2),
+        x1,
+        y1,
+        x2,
+        y2,
         class: cls,
         "marker-end": "url(#archArrow)",
+        "data-source": edge.source,
+        "data-target": edge.target,
+        "data-end-x": x2,
+        "data-end-y": y2,
       })
     );
   }
 
-  for (const [key, pos] of positions.entries()) {
-    const boxW = Math.min(176, Math.max(96, Math.round(colW - 24)));
-    const rect = make("rect", {
-      x: Math.round(pos.x - boxW / 2),
-      y: pos.y - 13,
-      width: boxW,
-      height: 26,
-      rx: 6,
-      class: "archNode",
-    });
-    const text = make("text", { x: pos.x, y: pos.y + 4, "text-anchor": "middle", class: "archNodeLabel" });
-    const short = key.length > 22 ? "…" + key.slice(-20) : key;
-    text.textContent = short;
-    svg.append(rect, text);
-  }
-
   return svg;
+}
+
+function cycleReasonLabel(code) {
+  return (
+    {
+      length_limit: "cycle length limit",
+      count_limit: "cycle count limit",
+      visit_limit: "DFS visit limit",
+      package_overview: "package overview (select a package for module cycles)",
+      byte_budget: "response byte budget",
+    }[code] || code
+  );
+}
+
+function selectGraphData(level, packages, pkgEdges, modules, modEdges) {
+  if (level === "package") return { nodes: packages, edges: pkgEdges };
+  if (modEdges.length > 0) return { nodes: modules, edges: modEdges };
+  if (pkgEdges.length > 0) return { nodes: packages, edges: pkgEdges };
+  if (modules.length > 0) return { nodes: modules, edges: [] };
+  return { nodes: packages, edges: [] };
 }
 
 function architecturePanel(host, initialItems) {
@@ -183,25 +239,6 @@ function architecturePanel(host, initialItems) {
     const items = (latest.items || []).filter(matches);
     const summary = latest.summary || {};
 
-    const metrics = element("div", "", "archSummary");
-    const cards = [
-      ["View", summary.level === "package" ? "Package overview" : "Module view"],
-      ["Packages", String(summary.packages ?? 0)],
-      ["Modules", String(summary.modules ?? 0)],
-      ["Directed links", String((summary.package_edges ?? 0) + (summary.module_edges ?? 0))],
-      ["Cycles", String(summary.cycles ?? 0)],
-      ["Entry points", String(summary.entry_points ?? 0)],
-      ["Isolated", String(summary.isolated_modules ?? 0)],
-      ["Unresolved", String(summary.unresolved ?? 0)],
-      ["Unclassified", String(summary.unclassified ?? 0)],
-    ];
-    for (const [label, value] of cards) {
-      const card = element("div", "", "archStat");
-      card.append(element("small", label, "meta"), element("strong", value));
-      metrics.append(card);
-    }
-    output.append(metrics);
-
     const cycles = items.filter(i => i.kind === "cycle");
     const unresolved = items.filter(i => i.kind === "unresolved");
     const entries = items.filter(i => i.kind === "entry_point");
@@ -211,14 +248,56 @@ function architecturePanel(host, initialItems) {
     const modEdges = items.filter(i => i.kind === "module_edge");
     const modules = items.filter(i => i.kind === "module");
 
+    const hasSummaryCycleTruth = "has_cycles" in summary || "has_cycles" in latest;
+    const hasCycles = Boolean(summary.has_cycles ?? latest.has_cycles ?? cycles.length > 0);
+    const cyclicComponents = summary.cyclic_components ?? 0;
+    const cyclicNodes = summary.cyclic_nodes ?? 0;
+    const omittedCycles = summary.omitted_cycles ?? latest.omitted_cycles ?? 0;
+    const omittedTotal = latest.omitted ?? 0;
+    const rawReasons = summary.cycle_truncation_reasons || latest.cycle_truncation_reasons || [];
+    const truncationReasons = [...new Set([...rawReasons, ...(omittedCycles > 0 ? ["byte_budget"] : [])])];
+    const cyclesIncomplete = Boolean(
+      summary.cycles_incomplete ??
+        latest.cycles_incomplete ??
+        (omittedCycles > 0 || truncationReasons.length > 0)
+    );
+    const truncatedUnverified = !hasCycles && !hasSummaryCycleTruth && omittedTotal > 0;
+
+    const cycleStatText = hasCycles
+      ? "Detected" +
+        (cyclicNodes ? " (" + cyclicNodes + " nodes)" : "") +
+        (cyclesIncomplete ? " · incomplete" : "")
+      : truncatedUnverified
+        ? "Incomplete (truncated)"
+        : "None";
+
+    const metrics = element("div", "", "archSummary");
+    const cards = [
+      ["View", summary.level === "package" ? "Package overview" : "Module view"],
+      ["Packages", String(summary.packages ?? packages.length)],
+      ["Modules", String(summary.modules ?? modules.length)],
+      ["Directed links", String((summary.package_edges ?? pkgEdges.length) + (summary.module_edges ?? modEdges.length))],
+      ["Cycle status", cycleStatText],
+      ["Cycle examples", String(cycles.length) + (cyclesIncomplete ? " (incomplete)" : "")],
+      ["Entry points", String(summary.entry_points ?? entries.length)],
+      ["Isolated", String(summary.isolated_modules ?? 0)],
+      ["Unresolved", String(summary.unresolved ?? unresolved.length)],
+      ["Unclassified", String(summary.unclassified ?? 0)],
+    ];
+    for (const [label, value] of cards) {
+      const card = element("div", "", "archStat");
+      card.append(element("small", label, "meta"), element("strong", value));
+      metrics.append(card);
+    }
+    output.append(metrics);
+
     const cyclicEdgeSet = new Set();
     for (const cycle of cycles) {
       for (const edge of cycle.edges || []) cyclicEdgeSet.add(edge.source + "->" + edge.target);
     }
 
-    const graphNodes = summary.level === "package" ? packages : modules.length ? modules : packages;
-    const graphEdges = summary.level === "package" ? pkgEdges : modEdges.length ? modEdges : pkgEdges;
-    const svg = architectureSvg(graphNodes, graphEdges, cyclicEdgeSet);
+    const graphData = selectGraphData(summary.level, packages, pkgEdges, modules, modEdges);
+    const svg = architectureSvg(graphData.nodes, graphData.edges, cyclicEdgeSet);
     if (svg) {
       const figure = element("section", "", "archGraph");
       figure.append(
@@ -232,11 +311,48 @@ function architecturePanel(host, initialItems) {
       output.append(figure);
     }
 
-    // 1. Cycle details
+    // 1. Cycle presence and listed examples
     const cycleSec = element("section", "", "archSection archCycles");
-    cycleSec.append(element("h3", "Dependency cycles (" + cycles.length + ")"));
+    const cycleHeading =
+      cyclesIncomplete || omittedCycles > 0 || truncatedUnverified
+        ? "Dependency cycles (" + cycles.length + " listed · incomplete)"
+        : "Dependency cycles (" + cycles.length + " listed)";
+    cycleSec.append(element("h3", cycleHeading));
+
+    if (cyclesIncomplete || omittedCycles > 0) {
+      const reasonText = truncationReasons.length
+        ? truncationReasons.map(cycleReasonLabel).join(", ")
+        : "response budget or traversal limits";
+      const details = [];
+      if (hasCycles) {
+        details.push(
+          "Cycles detected" +
+            (cyclicComponents || cyclicNodes
+              ? " (" + cyclicComponents + " component(s), " + cyclicNodes + " cyclic node(s))"
+              : "")
+        );
+      }
+      if (omittedCycles > 0) details.push(omittedCycles + " cycle example(s) omitted by budget");
+      details.push("Cycle examples are incomplete due to: " + reasonText + ".");
+      cycleSec.append(element("p", details.join(". "), "warning"));
+    } else if (truncatedUnverified) {
+      cycleSec.append(
+        element(
+          "p",
+          "Response was truncated (" + omittedTotal + " omitted items); cycle absence cannot be confirmed.",
+          "warning"
+        )
+      );
+    }
+
     if (!cycles.length) {
-      cycleSec.append(element("p", "No directed dependency cycles in this scope.", "meta"));
+      if (!hasCycles && !cyclesIncomplete && !omittedCycles && !truncatedUnverified) {
+        cycleSec.append(element("p", "No directed dependency cycles in this scope.", "meta"));
+      } else if (hasCycles && !cyclesIncomplete && !omittedCycles) {
+        cycleSec.append(
+          element("p", "Dependency cycles exist in this scope, but no examples were listed.", "warning")
+        );
+      }
     } else {
       for (const c of cycles) {
         const card = element("article", "", "gitDelta");
@@ -245,6 +361,11 @@ function architecturePanel(host, initialItems) {
           element("h4", (c.nodes || []).join(" → ")),
           element("p", c.reason)
         );
+        if (c.details_abbreviated) {
+          card.append(
+            element("p", "Edge details abbreviated for response budget (" + (c.edge_count || 0) + " edges).", "meta")
+          );
+        }
         if (c.edges?.length) {
           const detail = element("details");
           detail.append(element("summary", "Cycle edges (" + c.edges.length + ")"));
@@ -327,7 +448,7 @@ function architecturePanel(host, initialItems) {
           p.manager,
           "layer: " + p.layer + " (" + p.layer_basis + ")",
           p.modules + " modules",
-          p.module_cycles + " module cycles",
+          p.has_module_cycles ? "module cycles detected (" + p.cyclic_modules + " cyclic)" : p.module_cycles + " module cycles",
           p.isolated_modules + " isolated",
           p.commit?.slice(0, 10),
         ]
@@ -369,7 +490,9 @@ function architecturePanel(host, initialItems) {
       }
       edgeSec.append(ul);
       if (allEdges.length > 80) {
-        edgeSec.append(element("p", "Showing first 80 of " + allEdges.length + " edges. Filter by package or text to narrow.", "meta"));
+        edgeSec.append(
+          element("p", "Showing first 80 of " + allEdges.length + " edges. Filter by package or text to narrow.", "meta")
+        );
       }
     }
     output.append(edgeSec);

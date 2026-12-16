@@ -3,7 +3,7 @@
 from ..reader import ScanError, allowed
 from ..scan import context
 from ..service import report
-from .graph import build_graph
+from .graph import MAX_CYCLE_LENGTH, MAX_CYCLE_VISITS, MAX_CYCLES, build_graph
 from .layers import infer_layers
 from .report import PACKAGE_SUMMARY_EDGE_LIMIT, PACKAGE_SUMMARY_MODULE_LIMIT, build_report, pack
 
@@ -28,6 +28,9 @@ def analyze(
     budget: int | None = None,
     module_limit: int = PACKAGE_SUMMARY_MODULE_LIMIT,
     edge_limit: int = PACKAGE_SUMMARY_EDGE_LIMIT,
+    max_cycles: int = MAX_CYCLES,
+    max_length: int = MAX_CYCLE_LENGTH,
+    max_visits: int = MAX_CYCLE_VISITS,
 ) -> dict:
     """Analyze package, module and inferred layer relationships from a saved scan."""
     _validate(package, budget)
@@ -48,7 +51,13 @@ def analyze(
         "limit": config["limit"],
     }
 
-    graph = build_graph(data["items"], data["head"])
+    graph = build_graph(
+        data["items"],
+        data["head"],
+        max_cycles=max_cycles,
+        max_length=max_length,
+        max_visits=max_visits,
+    )
     if package and package not in graph["packages"]:
         raise ScanError("Package missing from scan.")
     layers = infer_layers(graph)
