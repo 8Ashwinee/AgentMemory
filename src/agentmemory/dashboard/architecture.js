@@ -58,8 +58,15 @@ function architectureSvg(nodes, edges, cyclicSet) {
     const visible = grouped[col].slice(0, 5);
     visible.forEach((node, rowIdx) => {
       const cy = 58 + rowIdx * 40;
-      const key = node.kind === "package" ? node.package : node.path;
-      positions.set(key, { x: cx, y: cy, halfW, halfH });
+      const key = node.kind === "package" || node.kind === "package_context" ? node.package : node.path;
+      positions.set(key, {
+        x: cx,
+        y: cy,
+        halfW,
+        halfH,
+        selected: Boolean(node.selected),
+        context: Boolean(node.context),
+      });
     });
     if (grouped[col].length > 5) {
       const more = make("text", {
@@ -75,16 +82,25 @@ function architectureSvg(nodes, edges, cyclicSet) {
 
   // Draw node boxes first so arrows terminate visibly outside the actual box boundary.
   for (const [key, pos] of positions.entries()) {
-    const rect = make("rect", {
+    const rectClass = pos.selected
+      ? "archNode archNodeSelected"
+      : pos.context
+        ? "archNode archNodeContext"
+        : "archNode";
+    const attrs = {
       x: Math.round(pos.x - pos.halfW),
       y: Math.round(pos.y - pos.halfH),
       width: boxW,
       height: boxH,
       rx: 6,
-      class: "archNode",
+      class: rectClass,
       "data-node": key,
-    });
-    const text = make("text", { x: pos.x, y: pos.y + 4, "text-anchor": "middle", class: "archNodeLabel" });
+    };
+    if (pos.selected) attrs["data-selected"] = "true";
+    if (pos.context) attrs["data-context"] = "true";
+    const rect = make("rect", attrs);
+    const labelClass = pos.selected ? "archNodeLabel archNodeLabelSelected" : "archNodeLabel";
+    const text = make("text", { x: pos.x, y: pos.y + 4, "text-anchor": "middle", class: labelClass });
     const short = key.length > 22 ? "…" + key.slice(-20) : key;
     text.textContent = short;
     svg.append(rect, text);
@@ -169,15 +185,18 @@ function cycleReasonLabel(code) {
   );
 }
 
-function selectGraphData(level, packages, pkgEdges, modules, modEdges) {
-  if (level === "package") return { nodes: packages, edges: pkgEdges };
+function selectGraphData(level, packages, contextPackages, pkgEdges, modules, modEdges) {
+  const pkgNodes = [...packages, ...contextPackages];
+  if (level === "package") return { nodes: pkgNodes, edges: pkgEdges };
   if (modEdges.length > 0) return { nodes: modules, edges: modEdges };
-  if (pkgEdges.length > 0) return { nodes: packages, edges: pkgEdges };
+  if (pkgEdges.length > 0) return { nodes: pkgNodes, edges: pkgEdges };
   if (modules.length > 0) return { nodes: modules, edges: [] };
-  return { nodes: packages, edges: [] };
+  return { nodes: pkgNodes, edges: [] };
 }
 
 function architecturePanel(host, initialItems) {
+  const panelGeneration = generation;
+  let requestSeq = 0;
   const pkgSelect = element("select");
   pkgSelect.setAttribute("aria-label", "Architecture package");
   pkgSelect.add(new Option("All packages", ""));
@@ -244,6 +263,7 @@ function architecturePanel(host, initialItems) {
     const entries = items.filter(i => i.kind === "entry_point");
     const layers = items.filter(i => i.kind === "layer");
     const packages = items.filter(i => i.kind === "package");
+    const contextPackages = items.filter(i => i.kind === "package_context");
     const pkgEdges = items.filter(i => i.kind === "package_edge");
     const modEdges = items.filter(i => i.kind === "module_edge");
     const modules = items.filter(i => i.kind === "module");
@@ -296,7 +316,7 @@ function architecturePanel(host, initialItems) {
       for (const edge of cycle.edges || []) cyclicEdgeSet.add(edge.source + "->" + edge.target);
     }
 
-    const graphData = selectGraphData(summary.level, packages, pkgEdges, modules, modEdges);
+    const graphData = selectGraphData(summary.level, packages, contextPackages, pkgEdges, modules, modEdges);
     const svg = architectureSvg(graphData.nodes, graphData.edges, cyclicEdgeSet);
     if (svg) {
       const figure = element("section", "", "archGraph");
@@ -438,12 +458,13 @@ function architecturePanel(host, initialItems) {
     }
 
     // 4. Packages with drill-down buttons
-    if (packages.length) {
+    if (packages.length || contextPackages.length) {
       const pkgSec = element("section", "", "archSection");
       pkgSec.append(element("h3", "Packages (" + packages.length + ")"));
       for (const p of packages) {
         const card = element("article", "", "gitDelta");
         const meta = [
+          p.selected ? "selected package" : "",
           p.ecosystem || "unknown",
           p.manager,
           "layer: " + p.layer + " (" + p.layer_basis + ")",
@@ -462,6 +483,27 @@ function architecturePanel(host, initialItems) {
           card.append(gitButton("Inspect package " + p.package, () => drillTo(p.package)));
         }
         pkgSec.append(card);
+      }
+      if (contextPackages.length) {
+        pkgSec.append(element("h4", "Neighbor packages (context · " + contextPackages.length + ")"));
+        for (const n of contextPackages) {
+          const card = element("article", "", "gitDelta");
+          const meta = [
+            "context neighbor",
+            n.ecosystem || "unknown",
+            n.manager,
+            "layer: " + n.layer + " (" + n.layer_basis + ")",
+            n.commit?.slice(0, 10),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          card.append(
+            element("h4", n.package + (n.name && n.name !== n.package ? " — " + n.name : "")),
+            element("p", meta, "meta"),
+            gitButton("Inspect package " + n.package, () => drillTo(n.package))
+          );
+          pkgSec.append(card);
+        }
       }
       output.append(pkgSec);
     }
@@ -541,17 +583,21 @@ function architecturePanel(host, initialItems) {
   }
 
   async function loadArchitecture() {
+    const seq = ++requestSeq;
+    const requestedPkg = pkgSelect.value;
     output.textContent = "Loading architecture…";
     try {
-      latest = await api("git/analysis", { mode: "architecture", package: pkgSelect.value });
+      const result = await api("git/analysis", { mode: "architecture", package: requestedPkg });
+      if (seq !== requestSeq || panelGeneration !== generation || !host.isConnected) return;
+      latest = result;
       if (latest.packages?.length) {
-        const selected = pkgSelect.value;
         pkgSelect.replaceChildren(new Option("All packages", ""));
         for (const p of latest.packages) pkgSelect.add(new Option(p, p));
-        pkgSelect.value = selected;
+        pkgSelect.value = requestedPkg;
       }
       renderView();
     } catch (error) {
+      if (seq !== requestSeq || panelGeneration !== generation || !host.isConnected) return;
       output.textContent = error.message;
     }
   }

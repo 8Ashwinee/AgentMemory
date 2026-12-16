@@ -179,6 +179,13 @@ def test_multi_package_js_ts_and_python_with_package_drilldown(project, monkeypa
     assert cli.exit_code == 0, cli.output
     web = json.loads(cli.stdout)
     assert web["scope"]["package"] == "apps/web"
+    assert web["summary"]["packages"] == 1
+    assert web["summary"]["modules"] == 1
+    assert [p["package"] for p in by_kind(web, "package")] == ["apps/web"]
+    assert by_kind(web, "package")[0]["selected"] is True
+    ctx = by_kind(web, "package_context")
+    assert len(ctx) == 1 and ctx[0]["package"] == "libs/ui" and ctx[0]["context"] is True
+    assert any(e["source"] == "apps/web" and e["target"] == "libs/ui" for e in by_kind(web, "package_edge"))
     assert any(e["path"] == "apps/web/src/index.ts" and e["via"] == "manifest" for e in by_kind(web, "entry_point"))
     assert by_kind(web, "module")[0]["layer"] == "unclassified"
 
@@ -504,3 +511,121 @@ def test_oversized_cycle_omitted_at_1024_without_false_negative(project, tmp_pat
             assert "byte_budget" in payload.get("cycle_truncation_reasons", [])
 
     asyncio.run(exercise())
+
+
+def test_pack_incremental_exactness_and_linear_serialization_at_all_budgets(monkeypatch):
+    from agentmemory._mcp.context_budget import BudgetMeasurement, measurement
+    from agentmemory.git_intelligence.architecture import report as arch_report
+
+    cycle_item = {
+        "kind": "cycle",
+        "scope": "module",
+        "package": ".",
+        "nodes": ["services/billing/audit.py", "services/billing/invoice.py", "services/billing/ledger.py", "services/billing/audit.py"],
+        "edges": [
+            {"source": "services/billing/audit.py", "target": "services/billing/invoice.py", "module": "services.billing.invoice", "commit": "a" * 40},
+            {"source": "services/billing/invoice.py", "target": "services/billing/ledger.py", "module": "services.billing.ledger", "commit": "a" * 40},
+            {"source": "services/billing/ledger.py", "target": "services/billing/audit.py", "module": "services.billing.audit", "commit": "a" * 40},
+        ],
+        "basis": "inferred",
+        "commit": "a" * 40,
+        "reason": "Directed dependency cycle across 3 modules",
+    }
+    unresolved_item = {
+        "kind": "unresolved",
+        "scope": "module",
+        "package": ".",
+        "path": "services/billing/invoice.py",
+        "target": "missing_ö_dep",
+        "reason": "Unresolved import",
+        "basis": "inferred",
+        "commit": "a" * 40,
+    }
+    items = [cycle_item, unresolved_item]
+    for i in range(998):
+        items.append(
+            {
+                "kind": "module",
+                "package": ".",
+                "path": f"pkg/mod_{i:04d}_ç.py",
+                "language": "Python",
+                "layer": "unclassified",
+                "layer_basis": "inferred",
+                "layer_reason": "Isolated",
+                "isolated": True,
+                "in_cycle": False,
+                "in_degree": 0,
+                "out_degree": 0,
+                "basis": "observed",
+                "commit": "b" * 40,
+            }
+        )
+    data = {
+        "state": "current",
+        "head": "a" * 40,
+        "commits": 3,
+        "gaps": [],
+        "warning": "Untrusted repository data.",
+        "scope": {"quick": False, "narrowed": False, "limit": 200, "package": None, "level": "module", "languages": ["Python"]},
+        "packages": ["."],
+        "summary": {
+            "level": "module",
+            "packages": 1,
+            "modules": 998,
+            "package_edges": 0,
+            "module_edges": 0,
+            "has_cycles": True,
+            "cyclic_components": 1,
+            "cyclic_nodes": 3,
+            "cycles": 1,
+            "cycle_examples": 1,
+            "total_cycles": 1,
+            "omitted_cycles": 0,
+            "cycles_incomplete": False,
+            "cycle_truncation_reasons": [],
+            "entry_points": 0,
+            "isolated_modules": 998,
+            "unresolved": 1,
+            "unclassified": 998,
+            "layers": {"entry": 0, "intermediate": 0, "foundation": 0, "unclassified": 998},
+        },
+        "items": items,
+    }
+    exact_unbudgeted_bytes = len(json.dumps(dict(data, omitted=0), ensure_ascii=False, indent=2).encode("utf-8"))
+    orig_dumps = json.dumps
+
+    for budget in (1024, 8192, 32768):
+        item_serializations = 0
+
+        def counting_dumps(obj, *args, **kwargs):
+            nonlocal item_serializations
+            if isinstance(obj, dict) and "items" in obj:
+                item_serializations += len(obj["items"])
+            elif isinstance(obj, dict) and "kind" in obj:
+                item_serializations += 1
+            return orig_dumps(obj, *args, **kwargs)
+
+        sample = BudgetMeasurement()
+        token = measurement.set(sample)
+        monkeypatch.setattr(arch_report.json, "dumps", counting_dumps)
+        try:
+            packed = arch_report.pack(data, budget)
+        finally:
+            monkeypatch.setattr(arch_report.json, "dumps", orig_dumps)
+            measurement.reset(token)
+
+        encoded = orig_dumps(packed, ensure_ascii=False, indent=2).encode("utf-8")
+        assert len(encoded) <= budget
+        assert sample.before_bytes == exact_unbudgeted_bytes
+        assert packed["items"][0]["kind"] == "cycle"
+        assert packed["omitted"] == len(items) - len(packed["items"])
+        # Linear bound: each record is serialized at most once (plus at most a few compact-cycle checks).
+        assert item_serializations <= len(items) + 5
+        if budget == 1024:
+            assert packed["items"][0].get("details_abbreviated") is True
+            assert packed["items"][0]["nodes"] == cycle_item["nodes"]
+        else:
+            assert not packed["items"][0].get("details_abbreviated")
+            assert packed["items"][0]["edges"] == cycle_item["edges"]
+            assert packed["items"][1]["kind"] == "unresolved"
+            assert len(packed["items"]) > 10

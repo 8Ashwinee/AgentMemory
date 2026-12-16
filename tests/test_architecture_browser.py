@@ -81,6 +81,20 @@ def test_architecture_ts_package_graph_arrows_and_budget_truncation(browser_page
     _assert_edges_outside_node_boxes(page)
     assert page.locator('.archGraph svg line.archEdge[data-source="apps/web"][data-target="libs/ui"]').count() == 1
 
+    # Selecting a single package ("apps/web") must render contextual neighbor "libs/ui",
+    # keep the edge visible with arrows outside boxes, visually distinguish the selected package,
+    # and NOT widen summary counts.
+    pkg_select = page.get_by_label("Architecture package")
+    pkg_select.select_option("apps/web")
+    page.wait_for_selector('.archGraph svg rect.archNodeSelected[data-node="apps/web"][data-selected="true"]', timeout=15000)
+    assert page.locator('.archGraph svg rect.archNodeContext[data-node="libs/ui"][data-context="true"]').count() == 1
+    assert page.locator('.archGraph svg line.archEdge[data-source="apps/web"][data-target="libs/ui"]').count() == 1
+    _assert_edges_outside_node_boxes(page)
+    summary_text = page.inner_text(".archSummary")
+    assert "Packages\n1" in summary_text or "Packages 1" in summary_text.replace("\n", " ")
+    assert "Modules\n1" in summary_text or "Modules 1" in summary_text.replace("\n", " ")
+    assert "Neighbor packages (context" in page.inner_text(".archSurface")
+
     # Simulate a budget-truncated architecture response with an omitted cycle; UI must not claim 0 cycles.
     def truncated_response(route):
         body = route.request.post_data_json or {}
@@ -109,12 +123,83 @@ def test_architecture_ts_package_graph_arrows_and_budget_truncation(browser_page
             route.continue_()
 
     page.route("**/api/git/analysis", truncated_response)
-    page.get_by_label("Architecture package").select_option("apps/web")
+    pkg_select.select_option("libs/ui")
     page.wait_for_selector('.archCycles :text("incomplete")', timeout=15000)
     cycle_text = page.inner_text(".archCycles")
     assert "No directed dependency cycles" not in cycle_text
     assert "omitted by budget" in cycle_text
     assert "response byte budget" in cycle_text
+
+
+def test_architecture_race_condition_keeps_latest_package_selection(browser_page, tmp_path):
+    page = browser_page
+    (tmp_path / "package.json").write_text(
+        '{"name":"root","workspaces":["apps/*","libs/*"]}', encoding="utf-8"
+    )
+    (tmp_path / "apps/web/src").mkdir(parents=True)
+    (tmp_path / "apps/web/package.json").write_text(
+        '{"name":"web","main":"src/index.ts","dependencies":{"@org/ui":"workspace:*"}}', encoding="utf-8"
+    )
+    (tmp_path / "apps/web/src/index.ts").write_text("export const web = 1;\n", encoding="utf-8")
+    (tmp_path / "libs/ui/src").mkdir(parents=True)
+    (tmp_path / "libs/ui/package.json").write_text(
+        '{"name":"@org/ui","main":"src/button.ts"}', encoding="utf-8"
+    )
+    (tmp_path / "libs/ui/src/button.ts").write_text("export const button = 2;\n", encoding="utf-8")
+    commit(tmp_path, "feat: race condition fixture")
+
+    page.click('button:text("Discover this project")')
+    page.click('button:text("Scan project")')
+    page.click('button:text-is("Architecture")', timeout=40000)
+    page.wait_for_selector(".archGraph svg", timeout=20000)
+
+    # Intercept fetch inside the page so we can deterministically resolve package B fast
+    # and resolve/reject package A after B has already rendered.
+    page.evaluate("""() => {
+      const origFetch = window.fetch.bind(window);
+      window.__archPending = {};
+      window.fetch = (url, opts) => {
+        if (String(url).includes("/api/git/analysis") && opts?.body) {
+          const body = JSON.parse(opts.body);
+          if (body.mode === "architecture" && body.package === "apps/web") {
+            return new Promise((resolve, reject) => {
+              window.__archPending[body.package] = {
+                resolveReal: () => origFetch(url, opts).then(resolve, reject),
+                failLate: () => resolve(new Response(JSON.stringify("Late stale error"), {
+                  status: 500, headers: {"Content-Type": "application/json"}
+                })),
+              };
+            });
+          }
+        }
+        return origFetch(url, opts);
+      };
+    }""")
+
+    pkg_select = page.get_by_label("Architecture package")
+    # 1. Slow success for A (apps/web), fast success for B (libs/ui) -> B must remain on screen.
+    pkg_select.select_option("apps/web")
+    page.wait_for_function('() => Boolean(window.__archPending["apps/web"])')
+    pkg_select.select_option("libs/ui")
+    page.wait_for_selector('.archSurface :text("libs/ui/src/button.ts")', timeout=15000)
+    page.evaluate('() => window.__archPending["apps/web"].resolveReal()')
+    page.wait_for_timeout(300)
+    surface_text = page.inner_text(".archSurface")
+    assert "libs/ui/src/button.ts" in surface_text
+    assert "apps/web/src/index.ts" not in surface_text
+    assert pkg_select.input_value() == "libs/ui"
+
+    # 2. Slow error for A (apps/web), fast success for B (libs/ui) -> stale error must NOT overwrite B.
+    page.evaluate('() => { delete window.__archPending["apps/web"]; }')
+    pkg_select.select_option("apps/web")
+    page.wait_for_function('() => Boolean(window.__archPending["apps/web"])')
+    pkg_select.select_option("libs/ui")
+    page.wait_for_selector('.archSurface :text("libs/ui/src/button.ts")', timeout=15000)
+    page.evaluate('() => window.__archPending["apps/web"].failLate()')
+    page.wait_for_timeout(300)
+    surface_text = page.inner_text(".archSurface")
+    assert "libs/ui/src/button.ts" in surface_text
+    assert "Late stale error" not in surface_text
 
 
 def test_architecture_dashboard_cycles_desktop_and_mobile(browser_page, tmp_path):

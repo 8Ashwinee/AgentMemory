@@ -15,7 +15,10 @@
 .archGraph .archColTitle {fill:var(--muted); stroke:none; font-size:12px; font-weight:600}
 .archGraph .archMore {fill:var(--muted); stroke:none; font-size:11px}
 .archGraph .archNode {fill:var(--bg); stroke:var(--edge); stroke-width:1.2}
+.archGraph .archNodeSelected {stroke:var(--accent); stroke-width:2.4}
+.archGraph .archNodeContext {stroke-dasharray:4 3; opacity:.88}
 .archGraph .archNodeLabel {fill:var(--fg); stroke:none; font-size:11px}
+.archGraph .archNodeLabelSelected {font-weight:700}
 .archGraph .archEdge {stroke:var(--accent); stroke-width:1.4; opacity:.75}
 .archGraph .archEdgeCycle {stroke:var(--danger); stroke-width:2; opacity:.95}
 .archSection {margin-block:18px; min-width:0}

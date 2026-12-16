@@ -2,7 +2,7 @@
 
 Available in the source checkout after 0.1.0 (targeted for 0.2.0). Read-only architecture reports extract package, module, cycle, entry point and inferred layer relationships from the saved local Git scan.
 
-Reading an architecture report never starts a scan, fetches from Git, executes repository code or writes to SQLite.
+Reading an architecture report never starts a scan, fetches from Git, executes repository code or modifies the project memory SQLite database. When called over MCP with local usage reporting enabled (the default unless `AGENTMEMORY_USAGE=0` or disabled in project settings), the MCP server may still record content-free daily call counters in the separate per-user `reports/usage.sqlite3` file. See [Usage reports](MCP.md#usage-reports).
 
 ## Usage
 
