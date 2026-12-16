@@ -13,9 +13,9 @@ Find [open contribution tasks](https://github.com/emirhannavdar/AgentMemory/issu
 
 ## Current preview milestone
 
-Git discovery is available from source. Next, validate larger mixed-language histories, measure omitted citations under tight budgets and improve recognition of renamed modules. Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
+Git discovery shipped in [RC2](https://pypi.org/project/agentmemory-local/0.1.0rc2/). Next, validate larger mixed-language histories, measure omitted citations under tight budgets and improve recognition of renamed modules. Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
 
-The local candidate includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. The remaining release gates are tracked in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
+RC2 includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. See the release evidence and outstanding client checks in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
 
 Planning baseline 2026-12-11. Delivery and performance targets are proposals. The core has a zero mandatory infrastructure budget.
 

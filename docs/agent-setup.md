@@ -10,7 +10,19 @@ Install AgentMemory in the current Git project from https://github.com/emirhanna
 
 When saving a handoff, return the checkpoint ID and session ID to the user. In the next session pass exactly one ID to `session_resume`. A request for the latest checkpoint needs the session ID.
 
-For the [published preview](https://pypi.org/project/agentmemory-local/0.1.0rc1/), run `uv tool install agentmemory-local==0.1.0rc1`, then `agentmemory setup --client codex` in the target worktree. Keep that tool environment installed. Use the repository route below for the current source version.
+For the [published RC2 package](https://pypi.org/project/agentmemory-local/0.1.0rc2/), use the following in your target Git worktree. Keep the tool environment installed. Replace `codex` with `claude` or `cursor` as appropriate.
+
+```sh
+uv tool install agentmemory-local==0.1.0rc2
+agentmemory setup --client codex
+agentmemory doctor --mcp
+```
+
+Expect ten local tools. Restart the client. To inspect history, run `agentmemory git scan` in that worktree before asking for Git findings. The [Redis walkthrough](redis-walkthrough.md) is isolated from your project.
+
+### Installing from the repository
+
+Use these steps when installing the source version from a repository link.
 
 1. Record the user's current Git worktree as the target before changing directories. The AgentMemory repository is the installation source. Ask for the target only when the current workspace has none or the intended project is unclear.
 2. Clone the supplied AgentMemory repository into a persistent directory under the user's home outside the target project. Reuse an existing AgentMemory checkout with the setup command when available. Preserve local edits and use the existing checkout's version if the user asks to keep it.

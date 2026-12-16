@@ -13,7 +13,7 @@ uv run --project /path/to/AgentMemory agentmemory git findings --kind dependency
 uv run --project /path/to/AgentMemory agentmemory dashboard
 ```
 
-After publication, install with `uv tool install agentmemory-local==0.1.0rc2`. Existing RC1 users can use `uv tool install --upgrade agentmemory-local==0.1.0rc2`. Restart the agent and verify the target installation with `agentmemory doctor --mcp`.
+Install the [published package](https://pypi.org/project/agentmemory-local/0.1.0rc2/) with `uv tool install agentmemory-local==0.1.0rc2`. Existing RC1 users can use `uv tool install --upgrade agentmemory-local==0.1.0rc2`. Restart the agent and verify the target installation with `agentmemory doctor --mcp`.
 
 ## What to try
 
