@@ -4,12 +4,12 @@ Did the team remove Redis, or did someone forget to add it? Give your coding age
 
 Linked worktrees share saved memory. Each worktree has its own Git scan. Independent clones have separate identities. A new agent session can resume from a checkpoint ID.
 
-## Install the release candidate
+## Install AgentMemory
 
 Use Python 3.12 or newer, Git and a persistent virtual environment.
 
 ```sh
-python -m pip install agentmemory-local==0.1.0rc4
+python -m pip install agentmemory-local==0.1.0
 agentmemory doctor --mcp
 ```
 

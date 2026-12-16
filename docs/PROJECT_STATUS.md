@@ -2,6 +2,14 @@
 
 Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
+## 0.1.0 preparation
+
+The [RC4 announcement](https://github.com/emirhannavdar/AgentMemory/discussions/61) had no independent reports at review. Open issues covered improvements and test coverage. The previous Windows backup failure passed after [refreshing CI](https://github.com/emirhannavdar/AgentMemory/pull/25). Dependabot alerts are enabled. The runtime audit found no known vulnerabilities across 50 packages on December 16, 2026.
+
+The credential filter now handles password-only Redis URLs and driver-qualified database URLs. It cannot identify every credential or remove secrets already stored. Use synthetic data when reporting problems. The new recovery test checks the legacy search rebuild, revision history, a linked checkpoint, automatic backup and project isolation.
+
+On Windows, `python -m benchmarks.git_discovery` measured the last 200 commits of a synthetic 10,000-commit history in 1.373 s cold and 0.574 s cached. One more commit took 1.077 s. The 1,000-commit window took 2.182 s and peaked at 2.20 MiB of traced Python allocations. This single-file fixture excludes Git child process memory and does not measure large working trees.
+
 ## RC4 release
 
 [GitHub pre-release](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4) · [TestPyPI](https://test.pypi.org/project/agentmemory-local/0.1.0rc4/) · [PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc4/)

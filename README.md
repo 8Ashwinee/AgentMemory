@@ -116,6 +116,8 @@ The CLI, dashboard and MCP server share a local SQLite database. You choose what
 
 ## Install
 
+For the stable channel, use `uv tool install agentmemory-local` after the first stable release. Back up before upgrading.
+
 **Python 3.12+ · Git · Windows, Linux and macOS**
 
 [PyPI RC4](https://pypi.org/project/agentmemory-local/0.1.0rc4/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4)

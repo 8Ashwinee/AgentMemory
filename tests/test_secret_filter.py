@@ -18,6 +18,10 @@ from agentmemory.secret_filter import SecretDetectedError, reject_secrets
     '"Authorization": "Bearer synthetic-only-bearer-token"',
     "APP_API_KEY=synthetic-test-value-42",
     "postgresql://synthetic-user:synthetic-password@localhost/test",
+    "postgresql+asyncpg://demo:synthetic@localhost/example",
+    "redis://:synthetic@localhost:6379/0",
+    "mongodb+srv://demo:synthetic@example.invalid/",
+    "mysql+pymysql://demo:synthetic@localhost/test",
 ])
 def test_detects_synthetic_credentials_without_echoing_values(synthetic_secret):
     with pytest.raises(SecretDetectedError) as rejected:
@@ -31,6 +35,8 @@ def test_allows_documentation_without_credentials():
         "The app reads an API key from the OS keychain.",
         "DATABASE_HOST=localhost",
         "postgresql://localhost/test",
+        "redis://localhost:6379/0",
+        "postgresql+asyncpg://demo@localhost/test",
         "Use the -----BEGIN PUBLIC KEY----- header.",
         "Use `API_KEY` as the environment variable name.",
     )

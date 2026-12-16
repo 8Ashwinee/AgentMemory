@@ -1,11 +1,11 @@
 [project]
 name = "agentmemory-local"
-version = "0.1.0rc4"
-description = "Local Git history analysis, SQLite project memory and MCP session handoffs for coding agents."
+version = "0.1.0"
+description = "Local SQLite memory for coding agents with Git evidence, pre-edit reviews and MCP session handoffs."
 readme = "docs/PYPI.md"
 keywords = ["mcp", "coding-agents", "sqlite", "project-memory", "codex", "git-history"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",

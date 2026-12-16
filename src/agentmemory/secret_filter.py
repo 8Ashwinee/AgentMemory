@@ -17,7 +17,7 @@ _SECRET_PATTERNS = (
         r"(?i)(?<![a-z0-9])(?:api[_-]?key|access[_-]?token|client[_-]?secret"
         r"|secret[_-]?access[_-]?key|password)[\"']?\s*[:=]\s*[\"']?[^\s\"'<>`,;]{12,}"
     ),
-    re.compile(r"(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis(?:s)?)://[^\s:/@]+:[^\s/@]+@"),
+    re.compile(r"(?i)\b(?:postgres(?:ql)?|mysql|mongodb|rediss?)(?:\+[\w.-]+)?://[^\s:/@?#]*:[^\s/@?#]+@"),
 )
 
 _CREDENTIAL_FILES = {

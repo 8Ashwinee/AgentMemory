@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-## v0.1.0rc4 (candidate)
+## v0.1.0
+
+- Ship local SQLite project memory, Git evidence, preflight reports, session handoffs and the local dashboard.
+- Block credentials in password-only Redis URLs and database URLs with driver suffixes before saving records.
+- Exercise legacy search rebuilds and automatic project backups with revisions and checkpoints across recovery.
+- Back up before upgrading. Review existing records separately because the filter only checks new writes.
+
+## v0.1.0rc4
 
 - Add read-only preflight and onboarding reports over MCP, CLI and the local dashboard.
 - Link decisions to commits and errors, retain prior revision links and flag carried links for review.

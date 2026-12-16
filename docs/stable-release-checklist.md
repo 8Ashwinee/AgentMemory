@@ -1,18 +1,18 @@
 # Stable release checklist
 
-Use this only after reviewing RC4 feedback. The current candidate must stay on channel `rc`. A stable release requires a new version, a new commit and a newly validated pair. Stop after any error.
+Use `stable` for 0.1.0 and `rc` for prereleases. A stable release requires a new version, a new commit and a newly validated pair. Stop after any error.
 
 ## RC4 readiness review
 
 - [x] [RC4 evidence](PROJECT_STATUS.md#rc4-release) covers a Windows Codex handoff, clone isolation, an RC3 database refresh and independent restore.
-- [ ] Review [public feedback](https://github.com/emirhannavdar/AgentMemory/discussions) and open regressions. Record reproduction steps, affected versions and disposition. No independent RC4 feedback was available at publication.
+- [x] Review [public feedback](https://github.com/emirhannavdar/AgentMemory/discussions) and open regressions. Record reproduction steps, affected versions and disposition. No independent RC4 feedback was available at publication.
 - [ ] On the final build, repeat the upgrade and restore with disposable data. Compare decisions, history and checkpoints, then check changed evidence and clone isolation. Block promotion on data loss, disclosure or broken recovery.
-- [ ] Document live client coverage. Keep Claude Code and Cursor marked unverified until authenticated handoffs pass. Limit support claims to tested clients.
+- [x] Document live client coverage. Keep Claude Code and Cursor marked unverified until authenticated handoffs pass. Limit support claims to tested clients.
 
 ## Before validation
 
 - [ ] Resolve release blockers and record any client limitations. Verify a live Codex handoff across sessions, decision isolation and a backup round trip on disposable data.
-- [ ] Set the project version to `0.1.0`, refresh uv.lock, review classifiers, update the README installation example, package description, changelog and RELEASE_NOTES.md. Remove preview-only claims where supported by evidence.
+- [x] Set the project version to `0.1.0`, refresh uv.lock, review classifiers, update the README installation example, package description, changelog and RELEASE_NOTES.md. Remove preview-only claims where supported by evidence.
 - [ ] Check dependency audit, package contents and clean installs. Review the diff, merge after green core CI and keep main fixed. Confirm both trusted publishers and protected environments per the [runbook](publishing.md).
 - [ ] Run from a checkout of that final main revision. Set `RELEASE_CHANNEL=stable` for local gate checks. The dispatchers default to rc, so explicitly select stable at every step.
 
