@@ -158,6 +158,8 @@ def test_stdio_and_http(project, tmp_path):
             scan(project)
             for tool, args in (
                 ("git_overview", {}),
+                ("git_preflight", {"files": ["cache.py"]}),
+                ("git_onboarding", {}),
                 ("git_findings", {"kind": "dependency"}),
                 ("git_explain", {"file": "cache.py"}),
             ):
@@ -180,6 +182,8 @@ def test_stdio_and_http(project, tmp_path):
                 ("POST", "/api/git/checkpoint"),
                 ("POST", "/api/git/compare"),
                 ("POST", "/api/git/lineage"),
+                ("POST", "/api/git/analysis"),
+                ("POST", "/api/git/evidence"),
             ):
                 with closing(HTTPConnection(server.host)) as conn:
                     conn.request(method, path)

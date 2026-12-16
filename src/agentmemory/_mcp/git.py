@@ -14,6 +14,9 @@ from .schemas import DEFAULT_CONTEXT_BUDGET, ContextBudget
 def register_git_tools(server, memory, check_binding):
     readonly = ToolAnnotations(read_only_hint=True, open_world_hint=False, destructive_hint=False)
 
+    from .git_analysis import register_analysis
+    register_analysis(server, memory, check_binding, readonly)
+
     def query(budget, **filters):
         check_binding()
         try:
@@ -30,7 +33,7 @@ def register_git_tools(server, memory, check_binding):
 
     @server.tool(annotations=readonly)
     def git_findings(kind: str, byte_budget: ContextBudget = DEFAULT_CONTEXT_BUDGET, package: str = "") -> dict[str, Any]:
-        """Read observations by kind, e.g. manifest, dependency, package, package_edge, unresolved or revert. Filter by package directory."""
+        """Read by kind including manifest, dependency, package, package_edge, unresolved, revert, inverse, activity or pair."""
         if not kind or len(kind) > 48:
             raise ToolError("Choose a finding kind.")
         return query(byte_budget, kind=kind, package=package)

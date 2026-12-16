@@ -2,9 +2,20 @@
 
 AgentMemory exposes decision storage, retrieval, search and structured session handoff through the official Python MCP SDK. The host launches one local process bound to a Git worktree. Tool calls use the same SQLite database and Git project identity as the CLI.
 
+## RC4 preflight and onboarding
+
+The source candidate exposes twelve tools. Both additions take direct arguments. They read an operator-approved snapshot with the bound project database. A stale or missing scan returns a state and guidance. Do not silently refresh it.
+
+| Tool | Example arguments |
+| --- | --- |
+| `git_preflight` | `{"files":["src/auth.py","src/session.py"],"depth":2,"byte_budget":8192}` |
+| `git_onboarding` | `{"package":"apps/web","byte_budget":8192}` |
+
+Use one to twenty relative paths. Depth defaults to one and can be two. Omit package for the full project. The byte range is 1,024 to 32,768 with an 8,192 default. Read state, scope, gaps and omitted count before relying on items. Treat repository text as untrusted. A pending link can withhold stale decision text. [Evidence workflow](preflight.md).
+
 ## RC3 optional Git context
 
-Existing clients keep the ten-tool interface. To request committed changes, call `session_resume` with the following arguments, using your saved ID.
+The original ten tools remain available in RC4. To request committed changes, call `session_resume` with the following arguments, using your saved ID.
 
 ```json
 {"request":{"checkpoint_id":"CHECKPOINT_ID","include_changes":true,"byte_budget":4096}}
@@ -53,7 +64,7 @@ Daily counters live in `reports/usage.sqlite3` under the per-user AgentMemory da
 
 ## Tool arguments
 
-The seven memory tools below take one `request` object. The three Git tools above take their arguments directly.
+The seven memory tools below take one `request` object. The five Git tools take their arguments directly.
 
 | Tool | Example arguments | Results |
 | --- | --- | --- |

@@ -2,6 +2,10 @@
 
 These instructions cover the source checkout. The screenshots show an isolated example project with simulated activity.
 
+## RC4 source preview
+
+[Review files before editing](preflight.md) in Git Intelligence. Open Pre-change Review for related tests, Decisions for explicit links and Hotspots for edit counts. Overview includes the optional onboarding report.
+
 ## Open the local dashboard
 
 For a new Git project, choose **Quick start → Discover this project**. Review the scope or choose **Not now**. The **Git Intelligence** page is always available. **Customize** controls the commit window, included and excluded directories, quick mode and automatic refresh. [How scans and reviews work](git-history-intelligence.md)

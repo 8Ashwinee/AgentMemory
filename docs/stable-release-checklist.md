@@ -1,6 +1,6 @@
 # Stable release checklist
 
-Use this only after reviewing RC3 feedback. The current candidate must stay on channel `rc`. A stable release requires a new version, a new commit and a newly validated pair. Stop after any error.
+Use this only after reviewing RC4 feedback. The current candidate must stay on channel `rc`. A stable release requires a new version, a new commit and a newly validated pair. Stop after any error.
 
 ## Before validation
 

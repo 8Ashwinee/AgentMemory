@@ -132,6 +132,8 @@ class Reader:
                         raise ScanError("Git output limit reached. Reduce the history window.")
                     if proc.wait(timeout=max(0.1, self.deadline - monotonic())):
                         raise ScanError("Git object missing or inaccessible. Check local history.")
+                except subprocess.TimeoutExpired as error:
+                    raise ScanError("Git operation timed out.") from error
                 finally:
                     if proc.poll() is None:
                         proc.kill()

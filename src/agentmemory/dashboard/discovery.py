@@ -53,6 +53,14 @@ class Discovery:
             return dict(service.report(self.memory), notice=self.notice)
         if not isinstance(fields, dict):
             raise ValueError
+        if path == "/api/git/analysis":
+            from ..git_intelligence.preflight.service import analyze
+            if "budget" in fields and (type(fields["budget"]) is not int or not 1024 <= fields["budget"] <= 32768):
+                raise ValueError
+            return analyze(self.memory, **fields)
+        if path == "/api/git/evidence":
+            from ..git_intelligence.decision_links.service import change
+            return change(self.memory, **fields)
         if path == "/api/git/checkpoint":
             from .session_changes import checkpoint_changes
             return checkpoint_changes(self.memory, fields)

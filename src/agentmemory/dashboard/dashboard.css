@@ -10,6 +10,7 @@
 @import "workspace.css";
 @import "agents.css";
 @import "discovery.css";
+@import "git-analysis.css";
 
 * {box-sizing:border-box}
 html, body {overflow-x:clip}

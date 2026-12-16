@@ -7,7 +7,7 @@ from ._cli.decisions import add, get, history, update
 from ._cli.doctor import doctor
 from ._cli.export import export
 from ._cli.health import health
-from ._cli.git_packages import git
+from ._cli.git_analysis import git
 from ._cli.lifecycle import archive, purge, unarchive
 from ._cli.plugins import plugin
 from ._cli.recall import error_add, error_delete, error_search, error_update, similar

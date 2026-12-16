@@ -47,6 +47,8 @@ function gitFindings(info) {
   function display(page) {
     for (const button of tabs.children) button.setAttribute("aria-pressed",String(button.textContent===page));
     content.replaceChildren();
+    if (page==="Pre-change Review") return preflightPanel(content,items);
+    if (page==="Hotspots" || page==="Decisions") return evidencePanel(content,page.toLowerCase());
     if (page === "Changes" || page === "Packages") {
       const host = element("section", "", "gitExtras");
       content.append(host);
@@ -54,6 +56,7 @@ function gitFindings(info) {
     }
     let rows = items;
     if (page==="Overview") {
+      onboardingPanel(content,items);
       const languages = [...new Set(map.map(i=>i.language).filter(Boolean))];
       content.append(element("h2",languages.join(", ") || "Project inventory"),
         element("p","Test and CI paths indicate presence only. Static imports may miss dynamic references. File activity does not prove defects.","meta"));
@@ -111,6 +114,6 @@ function gitFindings(info) {
     filters.oninput = ()=>draw();
     draw();
   }
-  for (const page of ["Overview","Timeline","Changes","Code map","Packages","Review"]) tabs.append(gitButton(page,()=>display(page)));
+  for (const page of ["Overview","Pre-change Review","Timeline","Changes","Code map","Packages","Hotspots","Decisions","Review"]) tabs.append(gitButton(page,()=>display(page)));
   display("Overview");
 }

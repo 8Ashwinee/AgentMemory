@@ -1,5 +1,9 @@
 # Roadmap
 
+## RC4 candidate
+
+Validate [pre-change reviews](preflight.md), benchmark retained evidence and collect real host feedback. Future work includes architecture layers, wider branch scope and partial inversions. [Release checklist](rc4-checklist.md).
+
 ## Git Intelligence contribution tracks
 
 | Area | Next outcome |

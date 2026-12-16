@@ -9,7 +9,7 @@ Linked worktrees share saved memory. Each worktree has its own Git scan. Indepen
 Use Python 3.12 or newer, Git and a persistent virtual environment.
 
 ```sh
-python -m pip install agentmemory-local==0.1.0rc3
+python -m pip install agentmemory-local==0.1.0rc4
 agentmemory doctor --mcp
 ```
 
@@ -22,6 +22,8 @@ agentmemory git scan --dry-run
 agentmemory git scan --limit 200
 agentmemory git findings --kind dependency
 agentmemory git packages
+agentmemory git onboarding
+agentmemory git preflight --file pyproject.toml
 agentmemory dashboard
 ```
 
@@ -29,7 +31,7 @@ The scan stores observations from committed code locally. The default window can
 
 ## Connect an agent
 
-Run `agentmemory setup --client codex` in the target worktree. Restart Codex and approve the project server if prompted. The local MCP server exposes ten tools, including three read-only Git tools. Try asking your agent to do the following.
+Run `agentmemory setup --client codex` in the target worktree. Restart Codex and approve the project server if prompted. The local MCP server exposes twelve tools, including five read-only Git tools. Try asking your agent to do the following.
 
 > Check the saved Git findings for Redis. Cite the commit and manifest if available. If there is no evidence, say so. Do not save a decision.
 

@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-## v0.1.0rc3 (candidate)
+## v0.1.0rc4 (candidate)
+
+- Add read-only preflight and onboarding reports over MCP, CLI and the local dashboard.
+- Link decisions to commits and errors, retain prior revision links and flag carried links for review.
+- Inspect two levels of potential impact, co-changes, hotspots, possible inversions and test hints.
+- Refresh existing discovery caches once. Review the migration and backup steps before upgrading.
+
+## v0.1.0rc3
 
 - Show committed changes since a checkpoint in the dashboard, CLI and opt-in MCP resume.
 - Compare consecutive compatible Git scans and trace chains of exact file renames.

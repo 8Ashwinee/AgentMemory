@@ -85,8 +85,8 @@ def check_clean_install() -> None:
         doctor_output = run([*cli, "doctor", "--mcp", "--db", str(database)], worktree, env)
         print(doctor_output, end="")
         require(
-            "[PASS] MCP stdio" in doctor_output and "10 required tools" in doctor_output,
-            "Doctor did not verify all ten MCP tools.",
+            "[PASS] MCP stdio" in doctor_output and "12 required tools" in doctor_output,
+            "Doctor did not verify all twelve MCP tools.",
         )
         require(not database.exists(), "Setup or doctor created a memory database.")
 

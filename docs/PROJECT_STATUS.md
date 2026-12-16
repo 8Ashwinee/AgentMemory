@@ -2,9 +2,17 @@
 
 Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
 
-## RC3 candidate
+## RC4 local verification
 
-Local development includes [checkpoint changes, scan comparisons, exact renames and workspaces](git-history-intelligence.md#rc3-workflows). Review [context measurements](git-context-benchmark.md), then follow the [release runbook](publishing.md). Hosted validation, a live client handoff and publication are separate milestones. [Stable criteria](stable-release-checklist.md).
+Windows 11 and Python 3.12.15 passed the isolated Codex setup and repeatability checks. The wheel and source distribution each passed a clean CLI and MCP probe with twelve tools, including the two read-only reports. An RC3 database retained a saved decision after refresh and the earlier backup restored independently. The local dependency audit reported no known vulnerabilities in 50 runtime packages. Live clients and hosted platform checks remain pending.
+
+## RC4 source candidate
+
+[Preflight and onboarding](preflight.md) add two read-only MCP tools. CLI and Dashboard share the same reports. [Architecture](decisions/0012-preflight.md) · [Benchmark](preflight-benchmark.md) · [Release checklist](rc4-checklist.md). Hosted checks and live client verification remain separate.
+
+## RC3 release
+
+[Published RC3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) includes [checkpoint changes, scan comparisons, exact renames and workspaces](git-history-intelligence.md#rc3-workflows). Review [context measurements](git-context-benchmark.md), then follow the [release runbook](publishing.md). Hosted validation, a live client handoff and publication are separate milestones. [Stable criteria](stable-release-checklist.md).
 
 ## Completed
 

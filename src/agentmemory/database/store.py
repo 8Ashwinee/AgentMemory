@@ -123,6 +123,10 @@ def initialize_storage(connection: sqlite3.Connection) -> None:
         )
         """
     )
+    from ..error_memory import initialize_errors
+    from ..git_intelligence.decision_links.store import initialize
+    initialize_errors(connection)
+    initialize(connection)
     _initialize_decision_search(connection)
 
 

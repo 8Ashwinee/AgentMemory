@@ -2,11 +2,27 @@
 
 [![PyPI RC3](https://img.shields.io/badge/PyPI-0.1.0rc3-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc3/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc3/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-**Give your coding agent a project history on day one.**
+**Help your coding agent check past decisions before editing a file.**
 
 Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
 
 [What’s new in RC3](#what-changed-while-your-agent-was-away) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
+
+## Before you change the cache
+
+**RC4 source preview** · [PyPI RC3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) is the published package. To try the new tools, use this source checkout. Run these commands in the target Git worktree, substituting your checkout path and file.
+
+```sh
+uv run --project /path/to/AgentMemory agentmemory git scan --limit 200
+uv run --project /path/to/AgentMemory agentmemory git preflight --file services/catalog.py --file pyproject.toml
+uv run --project /path/to/AgentMemory agentmemory git onboarding
+```
+
+A teammate removed Redis. The catalog test still imports the renamed module, an older decision cites a changed manifest and a worker previously failed offline. **Pre-change Review** brings those three clues together before you edit. Verify the evidence and run the relevant tests.
+
+![Review a changed manifest, an offline worker failure and a catalog test in the local RC4 dashboard](docs/assets/rc4-preflight.png)
+
+For an agent, start with `git_onboarding` and request `git_preflight` for the files you plan to edit. Both read the local scan. The operator decides when to refresh it. [CLI and dashboard guide](docs/preflight.md) · [Eight measured scenarios](docs/preflight-benchmark.md)
 
 ## Why did we remove Redis?
 
@@ -111,10 +127,11 @@ agentmemory setup --client codex
 agentmemory doctor --mcp
 ```
 
-Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. A successful diagnostic confirms the local server exposes ten tools. Check the client separately by asking it to read a finding.
+Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. The published RC3 server exposes ten tools. The RC4 checkout adds two read-only tools for a total of twelve. Check the client separately by asking it to read a finding.
 
 | Purpose | MCP tools |
 | --- | --- |
+| Review a project or proposed edit (RC4 source) | `git_onboarding`, `git_preflight` |
 | Read a saved Git scan | `git_overview`, `git_findings`, `git_explain` |
 | Remember decisions | `memory_store`, `memory_get`, `memory_search` |
 | Reuse fixes | `error_store`, `error_search` |

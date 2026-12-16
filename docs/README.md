@@ -2,6 +2,8 @@
 
 Codex preview guides and research. Architectural proposals describe the original design process.
 
+[Pre-change reviews](preflight.md) · [Evidence benchmark](preflight-benchmark.md) · [RC4 checklist](rc4-checklist.md)
+
 ## Project management
 
 - [Dashboard and CLI guide](dashboard.md)

@@ -40,7 +40,8 @@ def changes(tokens, reader, prefix, exclude):
             reader.gaps.add("Excluded changes")
             continue
         files.append(
-            dict(path=path, previous=first, action=action.decode(), old=old.decode(), new=new.decode())
+            dict(path=path, previous=first, action=action.decode(), old=old.decode(), new=new.decode(),
+                 modes=before.decode()[-3:] + ":" + after.decode()[-3:])
         )
     stats = {}
     while pos < len(tokens) and tokens[pos]:
@@ -178,7 +179,7 @@ def timeline(records, manifests, tree, emit, gaps, shallow):
                 "Change with tests" if kind == "fix" and info["tests_changed"] else "Commit",
                 oid,
                 **info,
-                **{k: v for k, v in f.items() if k != "path"},
+                **{k: v for k, v in f.items() if k not in ("path", "modes")},
             )
             if (
                 PurePosixPath(path).name not in MANIFESTS
@@ -222,4 +223,8 @@ def timeline(records, manifests, tree, emit, gaps, shallow):
                 jaccard=round(n / union, 3),
                 basis="inferred",
             )
+    from .reversals import candidates
+    for oid, path, target in candidates(records):
+        emit("inverse", path, "Possible reversal", oid, basis="inferred", target=target,
+             date=records[oid]["date"], reason="Reason unknown")
     return excluded

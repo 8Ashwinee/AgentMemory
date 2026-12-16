@@ -1,0 +1,84 @@
+from typing import Annotated
+
+import typer
+
+from ..git_intelligence.decision_links.service import change
+from ..git_intelligence.preflight.service import analyze
+from .context import DatabaseOption
+from .git import Json, run
+from .git_packages import git
+
+Files = Annotated[list[str], typer.Option("--file")]
+Depth = Annotated[int, typer.Option(min=1, max=2)]
+
+
+@git.command()
+def preflight(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json: Json = False):
+    """Review decisions, historical evidence and tests before editing."""
+    run(db, as_json, lambda m: analyze(m, "preflight", files=file, depth=depth))
+
+
+@git.command()
+def impact(file: Files, db: DatabaseOption = None, depth: Depth = 1, as_json: Json = False):
+    """Inspect potential dependents, test hints and historical co-changes."""
+    run(db, as_json, lambda m: analyze(m, "impact", files=file, depth=depth))
+
+
+@git.command()
+def onboarding(db: DatabaseOption = None, package: str = "", as_json: Json = False):
+    """Read project or workspace context for a new session."""
+    run(db, as_json, lambda m: analyze(m, "onboarding", package=package))
+
+
+@git.command()
+def hotspots(db: DatabaseOption = None, as_json: Json = False):
+    """Rank files by change count in the saved window."""
+    run(db, as_json, lambda m: analyze(m, "hotspots"))
+
+
+@git.command()
+def cochange(file: Files, db: DatabaseOption = None, as_json: Json = False):
+    """Show frequently co-edited paths."""
+    run(db, as_json, lambda m: analyze(m, "cochange", files=file))
+
+
+@git.command()
+def decisions(
+    db: DatabaseOption = None,
+    file: str | None = None,
+    commit: str | None = None,
+    decision_id: int | None = None,
+    as_json: Json = False,
+):
+    """Filter active decision evidence by path, commit or ID."""
+    run(
+        db,
+        as_json,
+        lambda m: analyze(
+            m,
+            "decisions",
+            files=[file] if file is not None else [],
+            commit=commit,
+            decision_id=decision_id,
+        ),
+    )
+
+
+@git.command()
+def evidence(
+    action: str,
+    db: DatabaseOption = None,
+    decision_id: int | None = None,
+    error_id: int | None = None,
+    commit: str | None = None,
+    file: str | None = None,
+    as_json: Json = False,
+):
+    """Add or remove a decision/commit, decision/error or error/file link."""
+    run(
+        db,
+        as_json,
+        lambda m: change(
+            m, action=action, decision_id=decision_id, error_id=error_id, commit=commit, file=file
+        ),
+    )

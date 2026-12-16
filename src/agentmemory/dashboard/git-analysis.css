@@ -1,0 +1,8 @@
+/* Hallmark | custom | modern-minimal | app | Git review */
+/* Critique: keep evidence readable on narrow screens. */
+.analysisControls input {flex:1 1 220px}
+.analysisControls details {width:100%; overflow-wrap:anywhere}
+.analysisRows h3,.impactTree p {overflow-wrap:anywhere; margin:6px 0}
+.analysisRows small {text-transform:capitalize}
+.impactTree {border-inline-start:2px solid var(--accent); padding-inline-start:16px; margin-block:16px}
+.discovery .actions button {white-space:normal; overflow-wrap:anywhere}
