@@ -32,11 +32,11 @@ Check the [live issue list](https://github.com/emirhannavdar/AgentMemory/issues)
 
 | Effort | Area | Tasks |
 | --- | --- | --- |
-| First change | Docs and plugins | [Record a first decision](https://github.com/emirhannavdar/AgentMemory/issues/29) · [TODO rule](https://github.com/emirhannavdar/AgentMemory/issues/30) · [CLI examples](https://github.com/emirhannavdar/AgentMemory/issues/31) |
-| First change | Tests and UI | [Client registrations](https://github.com/emirhannavdar/AgentMemory/issues/32) · [File threshold](https://github.com/emirhannavdar/AgentMemory/issues/40) · [Copy path](https://github.com/emirhannavdar/AgentMemory/issues/41) |
+| First change | Docs and plugins | [Record a first decision](https://github.com/emirhannavdar/AgentMemory/issues/29) · [TODO rule](https://github.com/emirhannavdar/AgentMemory/issues/30) · [CLI examples](https://github.com/emirhannavdar/AgentMemory/issues/31) · [MCP Registry manifest](https://github.com/emirhannavdar/AgentMemory/issues/66) |
+| First change | Tests and UI | [Client registrations](https://github.com/emirhannavdar/AgentMemory/issues/32) · [File threshold](https://github.com/emirhannavdar/AgentMemory/issues/40) · [Copy path](https://github.com/emirhannavdar/AgentMemory/issues/41) · [Architecture CLI budget](https://github.com/emirhannavdar/AgentMemory/issues/65) |
 | Intermediate | Search and quality | [Result limit](https://github.com/emirhannavdar/AgentMemory/issues/33) · [Multilingual pairs](https://github.com/emirhannavdar/AgentMemory/issues/34) · [Citation retention](https://github.com/emirhannavdar/AgentMemory/issues/36) |
-| Intermediate | Git parsers | [Python entry points](https://github.com/emirhannavdar/AgentMemory/issues/42) · [JavaScript dependency groups](https://github.com/emirhannavdar/AgentMemory/issues/43) · [Coverage counts](https://github.com/emirhannavdar/AgentMemory/issues/44) |
-| Advanced | History and sessions | [Rename chains](https://github.com/emirhannavdar/AgentMemory/issues/37) · [History rewrites](https://github.com/emirhannavdar/AgentMemory/issues/45) · [Checkpoint deltas](https://github.com/emirhannavdar/AgentMemory/issues/47) · [Scan comparison](https://github.com/emirhannavdar/AgentMemory/issues/49) |
+| Intermediate | Git parsers | [Python entry points](https://github.com/emirhannavdar/AgentMemory/issues/42) · [JavaScript dependency groups](https://github.com/emirhannavdar/AgentMemory/issues/43) · [Coverage counts](https://github.com/emirhannavdar/AgentMemory/issues/44) · [JS/TS relative imports](https://github.com/emirhannavdar/AgentMemory/issues/67) |
+| Advanced | History and risk | [History rewrites](https://github.com/emirhannavdar/AgentMemory/issues/45) · [Per-file historical risk coverage](https://github.com/emirhannavdar/AgentMemory/issues/68) |
 
 For [#39](https://github.com/emirhannavdar/AgentMemory/issues/39), try the [Redis walkthrough](docs/redis-walkthrough.md) on another OS and report any differences. If you prefer feedback to a code change, [share a sanitized example](https://github.com/emirhannavdar/AgentMemory/discussions/52).
 

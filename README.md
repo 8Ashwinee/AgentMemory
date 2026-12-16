@@ -2,11 +2,41 @@
 
 [![PyPI stable](https://img.shields.io/badge/PyPI-0.1.0-147d68)](https://pypi.org/project/agentmemory-local/0.1.0/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-**Help your coding agent check past decisions before editing a file.**
+**Help your coding agent check past decisions, historical risk and architecture before editing a file.**
 
-Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
+Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository, flag risky files and map module/package cycles locally. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
 
 [Before you edit](#before-you-change-the-cache) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
+
+### 30-second overview
+
+| Capability | What it gives your coding agent | Availability |
+| --- | --- | --- |
+| **Git Intelligence & Preflight** | Traces dependency additions, reverts, exact renames, co-changes and workspace edges before an edit (`git_preflight`, `git_onboarding`). | PyPI `0.1.0` |
+| **Cross-Agent Session Handoff** | Shares decisions, error fixes and checkpoints across Codex, Claude Code and Cursor with worktree/clone isolation and byte budgets. | PyPI `0.1.0` |
+| **Historical Change Risk** | Surfaces repeated fixes, reversals, linked errors and stale decisions per file; keeps incomplete coverage explicitly `unknown` (`git risk`). | Source (`main`) |
+| **Git Architecture Map** | Extracts directed package/module edges, cycles, entry points, unresolved imports and topology-based layers without guessing from folder names (`git_architecture`). | Source (`main`) |
+| **Local-First SQLite + Dashboard** | One local SQLite/FTS5 database, optional CPU embeddings and a loopback web dashboard — no cloud service, API key or telemetry. | PyPI `0.1.0` |
+
+```sh
+uv tool install agentmemory-local==0.1.0
+agentmemory setup --client codex        # or claude / cursor
+agentmemory git scan --limit 200
+agentmemory dashboard
+```
+
+<details>
+<summary>How AgentMemory compares to plain Markdown notes and hosted memory services</summary>
+
+| Dimension | Plain `AGENTS.md` / notes | Hosted cloud memory APIs | AgentMemory |
+| --- | --- | --- | --- |
+| Storage & privacy | Local static files | External server & API keys | Local SQLite/FTS5; zero mandatory cloud or telemetry |
+| Freshness checks | Manual | Rarely tied to Git blobs | Checks file SHA-256 & Git ancestry; withholds stale advice |
+| Pre-edit repository history | None | Chat history only | Reads local Git commits, reverts, workspaces & architecture |
+| Worktree & clone isolation | Shared repo text | Account/project key | Linked worktrees share decisions; separate clones stay isolated |
+| Context size control | Full file loaded | Provider-dependent | Deterministic 1,024–32,768 UTF-8 byte budgets with omission counts |
+
+</details>
 
 ## Before you change the cache
 

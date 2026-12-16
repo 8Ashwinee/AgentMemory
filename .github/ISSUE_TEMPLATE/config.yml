@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question or share a workflow
+    url: https://github.com/emirhannavdar/AgentMemory/discussions/categories/q-a
+    about: Ask setup, client integration or workflow questions in GitHub Discussions.
+  - name: Try the 2-minute Redis walkthrough
+    url: https://github.com/emirhannavdar/AgentMemory/blob/main/docs/redis-walkthrough.md
+    about: Reproduce Git Intelligence in a disposable temporary repository before filing a report.
+  - name: Report a security vulnerability
+    url: https://github.com/emirhannavdar/AgentMemory/blob/main/SECURITY.md
+    about: Never post credentials, private paths or security issues in public issues.

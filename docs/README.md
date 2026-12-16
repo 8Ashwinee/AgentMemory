@@ -9,6 +9,7 @@ Codex preview guides and research. Architectural proposals describe the original
 - [Dashboard and CLI guide](dashboard.md)
 - [Git History Intelligence](git-history-intelligence.md) · [Hands-on Redis example](redis-walkthrough.md)
 - [Launch copy and project artwork](launch.md)
+- [Open-source growth audit and 30-day strategy (2026-12)](growth-strategy-2026-12.md)
 
 - [Memory health](memory-health.md)
 - [TOML plugins](plugins.md)
