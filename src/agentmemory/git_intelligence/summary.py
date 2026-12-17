@@ -53,15 +53,8 @@ def summary(memory, *, budget, file="", kind="", package=""):
         result.update(package_count=len(packages), workspace_count=len({
             (r["ecosystem"], r["workspace"]) for r in packages if r["manager"] != "standalone"
         }))
-    current = measurement.get()
-    if current is not None:
-        current.before_bytes = size(result) + sum(size(r) for r in rows)
-    if size(result) > budget - 300:
-        result["gaps"] = ["Partial coverage. Inspect git status."]
-    # Reserve the original omission count. Indent each intact record exactly as it
-    # will appear inside the array, avoiding repeated serialization of the prefix.
-    remaining = budget - size(result) - 3
-    for row in sorted(rows, key=priority):
+
+    def stripped(row):
         item = {
             k: v
             for k, v in row.items()
@@ -69,6 +62,44 @@ def summary(memory, *, budget, file="", kind="", package=""):
         }
         if row.get("previous") != row["path"] and row.get("previous"):
             item["previous"] = row["previous"]
+        return item
+
+    ordered = sorted(rows, key=priority)
+    current = measurement.get()
+    if current is not None:
+        # Baseline is the full findings report before budget truncation:
+        # every stripped record in priority order with omitted=0 and the
+        # original complete lineage and metadata, serialized exactly as
+        # sent. Count it incrementally from an empty-array skeleton so a
+        # large report is never materialized or serialized whole; each
+        # record is encoded once, on its own.
+        skeleton = dict(result, items=[], omitted=0)
+        if file and "lineage" in data:
+            skeleton.update(complete=data["complete"], lineage=[], stop=data["stop"])
+
+        def array_delta(records):
+            # Replacing "[]" with the indented array: every line of a
+            # record gains 4 spaces, records join with ",\n", and the
+            # brackets contribute "[\n" and "\n  ]" in place of "[]".
+            total = 0
+            count = 0
+            for record in records:
+                encoded = json.dumps(record, ensure_ascii=False, indent=2)
+                total += len(encoded.encode()) + 4 * (encoded.count("\n") + 1)
+                count += 1
+            return total + 2 * count + 2 if count else 0
+
+        baseline = size(skeleton) + array_delta(stripped(row) for row in ordered)
+        if file and "lineage" in data:
+            baseline += array_delta(data["lineage"])
+        current.before_bytes = baseline
+    if size(result) > budget - 300:
+        result["gaps"] = ["Partial coverage. Inspect git status."]
+    # Reserve the original omission count. Indent each intact record exactly as it
+    # will appear inside the array, avoiding repeated serialization of the prefix.
+    remaining = budget - size(result) - 3
+    for row in ordered:
+        item = stripped(row)
         encoded = json.dumps(item, ensure_ascii=False, indent=2)
         cost = len(encoded.encode()) + 4 * (encoded.count("\n") + 1) + 2
         if cost <= remaining:
