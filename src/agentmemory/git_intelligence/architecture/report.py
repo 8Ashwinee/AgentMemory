@@ -171,6 +171,10 @@ def _module_item(mod: dict) -> dict:
     }
     if mod["limitation"]:
         item["limitation"] = mod["limitation"]
+    if mod.get("truncated_imports"):
+        item["truncated_imports"] = mod["truncated_imports"]
+    if mod.get("truncated_relative_imports"):
+        item["truncated_relative_imports"] = mod["truncated_relative_imports"]
     return item
 
 
@@ -263,6 +267,8 @@ def build_report(
             layer_counts = Counter(graph["packages"][k]["layer"] for k in selected_packages)
             if has_mod_cycles:
                 cycle_reasons.add("package_overview")
+            if any("import_limit" in s["reasons"] for s in mod_stats_by_pkg.values()):
+                cycle_reasons.add("import_limit")
         else:
             cycles = list(graph["cycles"])
             entries = list(graph["entry_points"])
@@ -304,13 +310,39 @@ def build_report(
             "Large multi-package graph summarized at package level. Filter with package to inspect modules.",
         )
     if sorted_reasons:
-        notes.append(
-            "Cycle examples are incomplete ("
-            + ", ".join(sorted_reasons)
-            + "). Cycle presence and cyclic node counts come from exact SCC analysis."
-        )
+        if "import_limit" in sorted_reasons:
+            notes.append(
+                "Cycle analysis is incomplete ("
+                + ", ".join(sorted_reasons)
+                + "). Omitted Python imports may hide dependencies or cycles outside the parsed graph."
+            )
+        else:
+            notes.append(
+                "Cycle examples are incomplete ("
+                + ", ".join(sorted_reasons)
+                + "). Cycle presence and cyclic node counts come from exact SCC analysis."
+            )
 
+    truncated_selected = [
+        m for m in modules if m.get("truncated_imports") or m.get("truncated_relative_imports")
+    ]
     result = dict(base)
+    if truncated_selected:
+        gaps = list(result.get("gaps", []))
+        total_abs = sum(m.get("truncated_imports", 0) for m in truncated_selected)
+        total_rel = sum(m.get("truncated_relative_imports", 0) for m in truncated_selected)
+        parts = []
+        if total_abs:
+            parts.append(f"{total_abs} absolute")
+        if total_rel:
+            parts.append(f"{total_rel} relative")
+        gap_msg = (
+            f"Import parser limit omitted {' and '.join(parts)} Python imports across "
+            f"{len(truncated_selected)} module(s); dependency and cycle analysis is incomplete."
+        )
+        if gap_msg not in gaps:
+            gaps.append(gap_msg)
+        result["gaps"] = gaps
     result["scope"] = {
         **base.get("scope", {}),
         "package": package or None,
@@ -339,6 +371,12 @@ def build_report(
         "unclassified": layer_counts.get("unclassified", 0),
         "layers": {layer: layer_counts.get(layer, 0) for layer in LAYER_ORDER},
     }
+    if truncated_selected:
+        result["summary"]["truncated_import_modules"] = len(truncated_selected)
+        result["summary"]["truncated_imports"] = sum(m.get("truncated_imports", 0) for m in truncated_selected)
+        result["summary"]["truncated_relative_imports"] = sum(
+            m.get("truncated_relative_imports", 0) for m in truncated_selected
+        )
     if notes:
         result["notes"] = notes
     result["items"] = items

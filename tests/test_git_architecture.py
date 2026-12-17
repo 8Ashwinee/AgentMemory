@@ -814,3 +814,96 @@ def test_cli_git_architecture_budget_option(project, tmp_path, monkeypatch):
         )
         assert bad_existing.exit_code != 0
         assert project.database.read_bytes() == existing_bytes
+
+
+def test_python_source_reports_import_truncation_and_byte_limits():
+    from agentmemory.git_intelligence.source import MAX_FACT_BYTES, analyze as analyze_source
+
+    # 59 and 60 absolute imports: no truncation, no limitation.
+    for count in (59, 60):
+        src = "\n".join(f"import mod_{i:03d}" for i in range(count)) + "\n"
+        facts = python_source(src)
+        assert len(facts["imports"]) == count
+        assert "truncated_imports" not in facts
+        assert "limitation" not in facts
+
+    # 61 and 100 absolute imports: capped at 60 with exact truncation count and limitation.
+    for count in (61, 100):
+        src = "\n".join(f"import mod_{i:03d}" for i in range(count)) + "\n"
+        facts = python_source(src)
+        assert len(facts["imports"]) == 60
+        assert facts["truncated_imports"] == count - 60
+        assert "truncated_relative_imports" not in facts
+        assert f"{count - 60} absolute" in facts["limitation"]
+
+    # 59, 60, 61, 100 relative imports: exact separation from absolute count.
+    for count in (59, 60):
+        src = "\n".join(f"from . import rel_{i:03d}" for i in range(count)) + "\n"
+        facts = python_source(src)
+        assert len(facts["relative_imports"]) == count
+        assert "truncated_relative_imports" not in facts
+        assert "limitation" not in facts
+
+    for count in (61, 100):
+        src = "\n".join(f"from . import rel_{i:03d}" for i in range(count)) + "\n"
+        facts = python_source(src)
+        assert len(facts["relative_imports"]) == 60
+        assert facts["truncated_relative_imports"] == count - 60
+        assert "truncated_imports" not in facts
+        assert f"{count - 60} relative" in facts["limitation"]
+
+    # Unicode dotted import names exceeding MAX_FACT_BYTES stay bounded and report truncation instead of failing.
+    unicode_imports = (
+        "\n".join(f"import öçş.ğüı.m{i:02d}." + ".".join(["öçşğüı"] * 9) for i in range(60)) + "\n"
+    )
+    raw = unicode_imports.encode("utf-8")
+    analyzed = analyze_source("pkg/unicode_heavy.py", raw)
+    assert analyzed.get("limitation", "").startswith("Import limit reached:")
+    assert analyzed["truncated_imports"] > 0
+    assert len(analyzed["imports"]) + analyzed["truncated_imports"] == 60
+    assert len(json.dumps(analyzed)) <= MAX_FACT_BYTES + 128
+
+    # Combined absolute + relative truncation reports both counts distinctly.
+    both_src = (
+        "\n".join(f"import abs_{i:03d}" for i in range(63))
+        + "\n"
+        + "\n".join(f"from . import rel_{i:03d}" for i in range(62))
+        + "\n"
+    )
+    both = python_source(both_src)
+    assert both["truncated_imports"] == 3
+    assert both["truncated_relative_imports"] == 2
+    assert "3 absolute and 2 relative" in both["limitation"]
+
+
+def test_truncated_imports_surface_gaps_and_prevent_false_clean_cycle_claim(project, monkeypatch):
+    root = project.directory
+    # 60 padding imports sorted before pkg.zzz_cycle push the 61st cycle-closing import past the parser cap.
+    padding = "\n".join(f"import ext_{i:03d}" for i in range(60))
+    put(root, "pkg/__init__.py", "")
+    put(root, "pkg/hub.py", padding + "\nimport pkg.zzz_cycle\n")
+    put(root, "pkg/zzz_cycle.py", "import pkg.hub\n")
+    commit(root, "Add module exceeding 60-import bound with hidden cycle")
+    scan(project)
+
+    report = analyze(project)
+    assert report["summary"]["truncated_import_modules"] == 1
+    assert report["summary"]["truncated_imports"] == 1
+    assert report["summary"]["truncated_relative_imports"] == 0
+    assert report["summary"]["cycles_incomplete"] is True
+    assert "import_limit" in report["summary"]["cycle_truncation_reasons"]
+    assert any("Import parser limit" in gap for gap in report.get("gaps", []))
+    assert any("import_limit" in note for note in report.get("notes", []))
+
+    hub = next(item for item in by_kind(report, "module") if item["path"] == "pkg/hub.py")
+    assert hub["truncated_imports"] == 1
+    assert "1 absolute" in hub["limitation"]
+
+    # Older FORMAT = 4 snapshots are flagged stale without rewriting the database on read.
+    with monkeypatch.context() as legacy:
+        legacy.setattr(snapshots, "FORMAT", 4)
+        scan(project)
+    before = project.database.read_bytes()
+    stale = analyze(project)
+    assert stale["state"] == "stale"
+    assert project.database.read_bytes() == before

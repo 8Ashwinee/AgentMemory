@@ -180,3 +180,75 @@ def test_summary_baseline_ignores_budget_and_lineage_truncation(monkeypatch):
     assert large["omitted"] == 0
     sent = len(json.dumps(large, ensure_ascii=False, indent=2).encode("utf-8"))
     assert baselines[1] == sent
+
+
+def test_summary_exact_byte_budget_boundaries_and_digit_transitions(monkeypatch):
+    import copy
+
+    def make_rows(count, *, multibyte=False):
+        return [
+            {
+                "kind": "import",
+                "path": f"mod_çğışöü_{i:04d}.py" if multibyte else f"mod_{i:04d}.py",
+                "other": "日本語 🚀" if multibyte else "target.py",
+                "sha256": "x" * 64,
+                "previous": f"mod_çğışöü_{i:04d}.py" if multibyte else f"mod_{i:04d}.py",
+            }
+            for i in range(count)
+        ]
+
+    def run_with(rows, budget):
+        monkeypatch.setattr(
+            "agentmemory.git_intelligence.summary.report",
+            lambda *args, **kwargs: {
+                "head": "abc",
+                "state": "ready",
+                "message": "m",
+                "commits": 1,
+                "gaps": [],
+                "config": {},
+                "items": copy.deepcopy(rows),
+            },
+        )
+        return summary(object(), budget=budget, kind="import")
+
+    # Exact full-fit, -1 byte, and +1 byte across 9/10, 99/100, and multibyte Unicode payloads.
+    for count, multibyte in ((10, False), (10, True), (100, False)):
+        rows = make_rows(count, multibyte=multibyte)
+        full = run_with(rows, budget=10_000_000)
+        assert full["omitted"] == 0 and len(full["items"]) == count
+        exact_bytes = len(json.dumps(full, ensure_ascii=False, indent=2).encode("utf-8"))
+
+        exact = run_with(rows, budget=exact_bytes)
+        assert exact["omitted"] == 0 and len(exact["items"]) == count
+        assert len(json.dumps(exact, ensure_ascii=False, indent=2).encode("utf-8")) == exact_bytes
+
+        one_over = run_with(rows, budget=exact_bytes + 1)
+        assert one_over["omitted"] == 0 and len(one_over["items"]) == count
+
+        one_under = run_with(rows, budget=exact_bytes - 1)
+        assert one_under["omitted"] == 1 and len(one_under["items"]) == count - 1
+        assert len(json.dumps(one_under, ensure_ascii=False, indent=2).encode("utf-8")) <= exact_bytes - 1
+
+    # Small trailing item still fits even when an earlier large item is skipped and remaining < 150 bytes.
+    mixed = [
+        {"kind": "manifest", "path": "pyproject.toml", "title": "A" * 400, "previous": "pyproject.toml"},
+        {"kind": "fix", "path": "a.py", "previous": "a.py"},
+    ]
+    just_small = run_with([mixed[1]], budget=10_000_000)
+    tight_budget = len(json.dumps(just_small, ensure_ascii=False, indent=2).encode("utf-8"))
+    packed_mixed = run_with(mixed, budget=tight_budget)
+    assert [item["path"] for item in packed_mixed["items"]] == ["a.py"]
+    assert packed_mixed["omitted"] == 1
+    assert len(json.dumps(packed_mixed, ensure_ascii=False, indent=2).encode("utf-8")) <= tight_budget
+
+    # 1,000-row and 10,000-row determinism & O(N) packing across 999->1000 omitted boundary.
+    for count in (1000, 10000):
+        rows = make_rows(count, multibyte=True)
+        first = run_with(rows, budget=4096)
+        second = run_with(rows, budget=4096)
+        assert first == second
+        encoded = json.dumps(first, ensure_ascii=False, indent=2).encode("utf-8")
+        assert len(encoded) <= 4096
+        assert first["omitted"] == count - len(first["items"])
+        assert len(first["items"]) > 0

@@ -296,6 +296,8 @@ def build_graph(
             "language": language,
             "imports": list(row.get("imports", [])),
             "relative_imports": list(row.get("relative_imports", [])),
+            "truncated_imports": int(row.get("truncated_imports") or 0),
+            "truncated_relative_imports": int(row.get("truncated_relative_imports") or 0),
             "limitation": row.get("limitation", ""),
             "basis": "observed",
             "commit": commit_for(path, row.get("commit", head)),
@@ -569,13 +571,19 @@ def build_graph(
         )
         remaining_visits = max(0, remaining_visits - mod_cycle_info["visits"])
         cyclic_modules.update(mod_cycle_info["cyclic_nodes"])
+        pkg_truncated = any(
+            m["truncated_imports"] or m["truncated_relative_imports"] for m in modules_by_pkg[pkg]
+        )
+        mod_reasons = list(mod_cycle_info["reasons"])
+        if pkg_truncated and "import_limit" not in mod_reasons:
+            mod_reasons.append("import_limit")
         module_cycle_stats[pkg] = {
             "has_cycles": mod_cycle_info["has_cycles"],
             "cyclic_components": mod_cycle_info["cyclic_components"],
             "cyclic_nodes": len(mod_cycle_info["cyclic_nodes"]),
             "listed": len(mod_cycle_info["cycles"]),
-            "incomplete": mod_cycle_info["incomplete"],
-            "reasons": mod_cycle_info["reasons"],
+            "incomplete": mod_cycle_info["incomplete"] or pkg_truncated,
+            "reasons": sorted(mod_reasons),
         }
         for seq in mod_cycle_info["cycles"]:
             edge_details = []
@@ -717,6 +725,21 @@ def build_graph(
     )
 
     notes: list[str] = []
+    truncated_modules = [
+        m for m in modules_by_path.values() if m["truncated_imports"] or m["truncated_relative_imports"]
+    ]
+    if truncated_modules:
+        total_abs = sum(m["truncated_imports"] for m in truncated_modules)
+        total_rel = sum(m["truncated_relative_imports"] for m in truncated_modules)
+        parts = []
+        if total_abs:
+            parts.append(f"{total_abs} absolute")
+        if total_rel:
+            parts.append(f"{total_rel} relative")
+        notes.append(
+            f"Import parser limit reached in {len(truncated_modules)} Python module(s) "
+            f"({' and '.join(parts)} imports omitted); missing edges may hide dependencies or cycles."
+        )
     if has_js_ts_modules:
         notes.append(
             "JavaScript/TypeScript file-level imports are not parsed statically; package edges and manifest entries are used."

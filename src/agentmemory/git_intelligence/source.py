@@ -31,6 +31,9 @@ LANGUAGES = {
 }
 IDENT = re.compile(r"[\w.:/@-]{1,96}")
 MAX_FACT_BYTES = 16384
+MAX_PYTHON_IMPORTS = 60
+MAX_PYTHON_RELATIVE_IMPORTS = 60
+_FACT_METADATA_RESERVE = 240
 
 
 def names(values):
@@ -68,24 +71,58 @@ def python_source(text):
                     relative.add((node.level, node.module or "", alias.name, alias.asname or ""))
             elif node.module:
                 imports.add(node.module)
-    facts = dict(imports=names(imports)[:60])
-    relative_imports = []
-    remaining = MAX_FACT_BYTES - len(json.dumps(dict(facts, relative_imports=[])))
+    all_imports = names(imports)
+    valid_relative = []
     for level, module, name, alias in sorted(relative):
         if (module and not names([module])) or (name != "*" and not names([name])):
             continue
         evidence = dict(level=level, module=module, name=name)
         if alias and names([alias]):
             evidence["alias"] = alias
+        valid_relative.append(evidence)
+
+    base_overhead = len(json.dumps({"imports": [], "relative_imports": []})) + _FACT_METADATA_RESERVE
+    remaining = MAX_FACT_BYTES - base_overhead
+
+    kept_imports = []
+    truncated_imports = 0
+    for index, imp in enumerate(all_imports):
+        if len(kept_imports) == MAX_PYTHON_IMPORTS:
+            truncated_imports += len(all_imports) - index
+            break
+        cost = len(json.dumps(imp)) + 2  # Include the possible list separator.
+        if cost > remaining:
+            truncated_imports += 1
+            continue
+        remaining -= cost
+        kept_imports.append(imp)
+
+    facts = dict(imports=kept_imports)
+    relative_imports = []
+    truncated_relative = 0
+    for index, evidence in enumerate(valid_relative):
+        if len(relative_imports) == MAX_PYTHON_RELATIVE_IMPORTS:
+            truncated_relative += len(valid_relative) - index
+            break
         cost = len(json.dumps(evidence)) + 2  # Include the possible list separator.
         if cost > remaining:
+            truncated_relative += 1
             continue
         remaining -= cost
         relative_imports.append(evidence)
-        if len(relative_imports) == 60:
-            break
     if relative_imports:
         facts["relative_imports"] = relative_imports
+    if truncated_imports:
+        facts["truncated_imports"] = truncated_imports
+    if truncated_relative:
+        facts["truncated_relative_imports"] = truncated_relative
+    if truncated_imports or truncated_relative:
+        parts = []
+        if truncated_imports:
+            parts.append(f"{truncated_imports} absolute")
+        if truncated_relative:
+            parts.append(f"{truncated_relative} relative")
+        facts["limitation"] = f"Import limit reached: omitted {' and '.join(parts)} Python imports."
     return facts
 
 

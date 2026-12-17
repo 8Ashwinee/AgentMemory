@@ -93,19 +93,25 @@ def summary(memory, *, budget, file="", kind="", package=""):
         if file and "lineage" in data:
             baseline += array_delta(data["lineage"])
         current.before_bytes = baseline
-    if size(result) > budget - 300:
-        result["gaps"] = ["Partial coverage. Inspect git status."]
-    # Reserve the original omission count. Indent each intact record exactly as it
-    # will appear inside the array, avoiding repeated serialization of the prefix.
-    remaining = budget - size(result) - 3
+    if result.get("gaps") and size(result) > budget - 300:
+        compact_gaps = ["Partial coverage. Inspect git status."]
+        if size(dict(result, gaps=compact_gaps)) < size(result):
+            result["gaps"] = compact_gaps
+    # Track exact UTF-8 byte length incrementally in O(N) without re-serializing
+    # the full report, accounting for array framing, separators, and omitted digits.
+    current_size = size(result)
+    omitted = result["omitted"]
     for row in ordered:
         item = stripped(row)
         encoded = json.dumps(item, ensure_ascii=False, indent=2)
-        cost = len(encoded.encode()) + 4 * (encoded.count("\n") + 1) + 2
-        if cost <= remaining:
+        item_delta = len(encoded.encode()) + 4 * (encoded.count("\n") + 1) + (4 if not result["items"] else 2)
+        omitted_delta = len(str(omitted - 1)) - len(str(omitted))
+        next_size = current_size + item_delta + omitted_delta
+        if next_size <= budget:
             result["items"].append(item)
-            result["omitted"] -= 1
-            remaining -= cost
-        if remaining < 150:
+            omitted -= 1
+            result["omitted"] = omitted
+            current_size = next_size
+        if budget - current_size < 10:
             break
     return result

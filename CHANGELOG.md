@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report Python import parser truncation counts and coverage gaps explicitly instead of silently dropping imports past the 60-item or byte limit (`FORMAT = 5`). Refresh existing Git scans once to pick up the updated parser format.
+- Pack `git_overview`, `git_findings`, and `git_explain` MCP summaries with exact O(N) incremental UTF-8 byte accounting across omitted digit boundaries and small trailing records.
 - Resolve Python relative imports in Git Architecture from their importing package. Refresh existing Git scans once to pick up the new parser facts.
 - Add read-only Git Architecture analysis (`git architecture`, `git_architecture` MCP tool and **Git Intelligence → Architecture** dashboard tab) covering Python modules, Python/JS/TS workspace packages, directed cycles, entry points, unresolved links and topology-based layer inference.
 - Add read-only historical risk analysis via `git risk`, the dashboard and opt-in `git_preflight` reports. Unknown coverage stays explicit.
