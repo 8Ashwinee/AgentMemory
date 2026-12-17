@@ -6,6 +6,8 @@ import sys
 
 from packaging.utils import canonicalize_name
 
+from ..python_imports import relative_targets
+
 SUPPORTED_LANGUAGES = {"Python", "JavaScript", "TypeScript"}
 DERIVED_HISTORY_KINDS = {"dependency", "inverse", "merge", "review", "activity", "pair"}
 MAX_CYCLES = 25
@@ -268,6 +270,7 @@ def build_graph(
 
     # 3. Source module nodes (Python & JS/TS, excluding tests/CI/docs/manifests)
     modules_by_path: dict[str, dict] = {}
+    python_packages: dict[str, str] = {}
     all_current_paths: set[str] = set()
     unsupported_languages: set[str] = set()
     has_js_ts_modules = False
@@ -275,21 +278,24 @@ def build_graph(
         path = row.get("path", "")
         if path:
             all_current_paths.add(path)
+        language = row.get("language", "Other")
+        pkg_root = row.get("package") or "."
+        if language == "Python":
+            python_packages[path] = pkg_root
         if row["kind"] not in {"module", "file", "migration"}:
             continue
-        language = row.get("language", "Other")
         if language not in SUPPORTED_LANGUAGES:
             if language not in {"Other", "Markdown"}:
                 unsupported_languages.add(language)
             continue
         if language in {"JavaScript", "TypeScript"}:
             has_js_ts_modules = True
-        pkg_root = row.get("package") or "."
         modules_by_path[path] = {
             "path": path,
             "package": pkg_root,
             "language": language,
             "imports": list(row.get("imports", [])),
+            "relative_imports": list(row.get("relative_imports", [])),
             "limitation": row.get("limitation", ""),
             "basis": "observed",
             "commit": commit_for(path, row.get("commit", head)),
@@ -371,6 +377,9 @@ def build_graph(
         src = row["path"]
         dst = row.get("other", "")
         mod_name = row.get("module", "")
+        # Relative imports are resolved below, including ambiguous and missing targets.
+        if mod_name.startswith("."):
+            continue
         if src not in modules_by_path or dst not in modules_by_path or src == dst:
             continue
         pkg = modules_by_path[src]["package"]
@@ -457,6 +466,39 @@ def build_graph(
                     "path": path,
                     "target": imp,
                     "reason": "Unresolved import not matched to a scanned module, stdlib or manifest dependency",
+                    "basis": "inferred",
+                    "commit": mod["commit"],
+                }
+            )
+
+        for imp, matches in relative_targets(path, pkg, mod["relative_imports"], python_packages):
+            if len(matches) == 1:
+                if matches[0] != path and matches[0] in modules_by_path:
+                    module_edges.append(
+                        {
+                            "kind": "module_edge",
+                            "package": pkg,
+                            "source": path,
+                            "target": matches[0],
+                            "module": imp,
+                            "via": "relative_import",
+                            "basis": "inferred",
+                            "commit": mod["commit"],
+                        }
+                    )
+                continue
+            unresolved.append(
+                {
+                    "kind": "unresolved",
+                    "scope": "module",
+                    "package": pkg,
+                    "path": path,
+                    "target": imp,
+                    "reason": (
+                        "Ambiguous relative import matches multiple files"
+                        if matches else "Relative import not matched inside the scanned package"
+                    ),
+                    **({"candidates": matches} if matches else {}),
                     "basis": "inferred",
                     "commit": mod["commit"],
                 }
