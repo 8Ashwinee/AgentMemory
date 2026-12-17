@@ -52,6 +52,33 @@ def _assert_edges_outside_node_boxes(page):
         assert edge["hitEnd"] is None, edge
 
 
+def _open_architecture_with(page, tmp_path, modules, edges):
+    """Render the Architecture tab from a synthetic module graph instead of a real scan."""
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    commit(tmp_path, "feat: synthetic architecture fixture")
+    items = [{"kind": "module", "package": ".", "path": path, "layer": layer} for path, layer in modules]
+    items += [{"kind": "module_edge", "package": ".", "source": s, "target": t} for s, t in edges]
+    body = json.dumps({"state": "current", "head": "a" * 40, "commits": 1, "gaps": [], "items": items})
+
+    def synthetic(route):
+        if (route.request.post_data_json or {}).get("mode") == "architecture":
+            route.fulfill(status=200, content_type="application/json; charset=utf-8", body=body)
+        else:
+            route.continue_()
+
+    page.route("**/api/git/analysis", synthetic)
+    page.click('button:text("Discover this project")')
+    page.click('button:text("Scan project")')
+    page.click('button:text-is("Architecture")', timeout=40000)
+    page.wait_for_selector(".archGraph svg", timeout=20000)
+    return page.evaluate("""() => ({
+      drawn: [...document.querySelectorAll(".archGraph svg rect.archNode")].map(r => r.dataset.node),
+      arrows: [...document.querySelectorAll(".archGraph svg .archEdge")].map(
+        e => [e.getAttribute("data-source"), e.getAttribute("data-target")]
+      ),
+    })""")
+
+
 def test_architecture_ts_package_graph_arrows_and_budget_truncation(browser_page, tmp_path):
     page = browser_page
     # Two small TypeScript packages with zero module edges must render the package graph and arrows.
@@ -358,3 +385,29 @@ def test_architecture_dashboard_cycles_desktop_and_mobile(browser_page, tmp_path
     assert page.locator(".archGraph").is_hidden()
     assert page.locator(".archCycles").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_architecture_draws_visible_edge_after_hidden_edges(browser_page, tmp_path):
+    # Issue #76: 40 leading edges to hidden nodes must not use up the arrow cap.
+    modules = [(f"p{i}.py", "unclassified") for i in range(50)]
+    edges = [("p0.py", f"p{i}.py") for i in range(5, 45)] + [("p0.py", "p1.py")]
+    graph = _open_architecture_with(browser_page, tmp_path, modules, edges)
+
+    assert graph["drawn"] == [f"p{i}.py" for i in range(5)]
+    assert ["p0.py", "p1.py"] in graph["arrows"]
+    assert len(graph["arrows"]) <= 40
+    for source, target in graph["arrows"]:
+        assert source in graph["drawn"] and target in graph["drawn"], (source, target)
+    _assert_edges_outside_node_boxes(browser_page)
+
+
+def test_architecture_caps_drawn_edges_at_forty_in_input_order(browser_page, tmp_path):
+    layers = ["entry", "intermediate", "foundation", "unclassified"]
+    modules = [(f"{layer}{i}.py", layer) for layer in layers for i in range(7)]
+    visible = [f"{layer}{i}.py" for layer in layers for i in range(5)]
+    hidden_edge = [("entry0.py", "entry6.py")]
+    drawable = [(s, t) for s in visible for t in visible if s != t]
+    graph = _open_architecture_with(browser_page, tmp_path, modules, hidden_edge + drawable)
+
+    assert len(drawable) > 40
+    assert graph["arrows"] == [list(edge) for edge in drawable[:40]]

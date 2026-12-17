@@ -115,10 +115,14 @@ function architectureSvg(nodes, edges, cyclicSet) {
     return { x: box.x + dx * t, y: box.y + dy * t };
   }
 
-  for (const edge of edges.slice(0, 40)) {
+  // Cap drawn arrows, not input edges: edges to nodes hidden by the per-layer cap must not use up slots.
+  let drawnEdges = 0;
+  for (const edge of edges) {
     const a = positions.get(edge.source);
     const b = positions.get(edge.target);
     if (!a || !b) continue;
+    if (drawnEdges === 40) break;
+    drawnEdges += 1;
     const isCycle = cyclicSet.has(edge.source + "->" + edge.target);
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -336,7 +340,7 @@ function architecturePanel(host, initialItems) {
         svg,
         element(
           "p",
-          "Desktop visual summary (up to five nodes per layer). Complete relationships appear in the accessible lists below.",
+          "Desktop visual summary (up to five nodes per layer and 40 arrows). Complete relationships appear in the accessible lists below.",
           "meta"
         )
       );
