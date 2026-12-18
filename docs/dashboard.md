@@ -59,6 +59,60 @@ agentmemory dashboard
 
 From an AgentMemory source checkout, use `uv run agentmemory dashboard`. The browser opens a private loopback link. Keep that link private and press Ctrl+C in the terminal to stop the server. Use `--no-open` to print the link, or `--db PATH --project NAME` to open an existing named project.
 
+### Walk through a first decision in a disposable project
+
+To try the dashboard without an MCP client or a Git repository, start in a fresh, unique temporary directory and keep an explicit database path and project name throughout.
+
+**macOS / Linux (POSIX shell):**
+
+```sh
+demo_dir="$(mktemp -d)" && cd "$demo_dir"
+agentmemory add \
+  --db ./demo.sqlite3 \
+  --project demo \
+  --title "Use SQLite for local cache" \
+  --body "Synthetic example: store cache rows in local SQLite instead of an external broker."
+agentmemory dashboard --db ./demo.sqlite3 --project demo --no-open
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$demoDir = Join-Path $env:TEMP ("agentmemory-demo-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $demoDir | Out-Null
+Set-Location $demoDir
+agentmemory add --db .\demo.sqlite3 --project demo --title "Use SQLite for local cache" --body "Synthetic example: store cache rows in local SQLite instead of an external broker."
+agentmemory dashboard --db .\demo.sqlite3 --project demo --no-open
+```
+
+`agentmemory add` creates `./demo.sqlite3` and prints `Saved decision 1`. Opening the printed loopback link shows **Overview** and **Decisions** populated with **Use SQLite for local cache** (1 active decision), while **Git Intelligence** and MCP registration checks remain inactive because `--project demo` is a named project rather than a Git worktree.
+
+Press **Ctrl+C** in the terminal to stop the dashboard server, then reopen the exact same database file under a different project name:
+
+```sh
+# macOS / Linux
+agentmemory dashboard --db ./demo.sqlite3 --project sandbox --no-open
+```
+
+```powershell
+# Windows (PowerShell)
+agentmemory dashboard --db .\demo.sqlite3 --project sandbox --no-open
+```
+
+The **sandbox** dashboard opens with **0 active decisions** — the decision saved under `demo` is absent because AgentMemory isolates every project's records by `project_id` inside the shared SQLite file. Because both `demo` and `sandbox` are opened by logical `--project` name rather than a Git checkout, neither project collects Git history, worktree scans, or MCP usage counters.
+
+When finished, leave and remove only the unique temporary directory you created:
+
+```sh
+# macOS / Linux
+cd ~ && rm -rf "$demo_dir"
+```
+
+```powershell
+# Windows (PowerShell)
+Set-Location $HOME; Remove-Item -Recurse -Force $demoDir
+```
+
 Search decisions, inspect their revisions and source evidence, browse session checkpoints and compare conflicting decisions. You can add, archive and restore decisions. Refresh to load changes made by your agents. The dashboard reads the selected project's records into the browser and filters them locally.
 
 Open an active decision and select **Edit decision** to change its title or text. **Save changes** preserves the previous version in history and keeps the Git evidence and conflict key/value. If another writer updated the record, copy your draft, refresh and reopen it before retrying.
