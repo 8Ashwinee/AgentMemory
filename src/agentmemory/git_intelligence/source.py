@@ -289,15 +289,27 @@ def parse_javascript_dependencies(doc):
     return accepted, filtered, None
 
 
+_SAFE_CONSTRAINT_RE = re.compile(r"^[0-9A-Za-z.=<>!~^*,|+\- ]{1,80}$")
+
+_JS_GROUP_TO_SECTION = {
+    "runtime": "dependencies",
+    "dev": "devDependencies",
+    "peer": "peerDependencies",
+    "optional": "optionalDependencies",
+}
+
+
 def _safe_constraint(value: str) -> str:
     cleaned = value.strip()
     if not cleaned:
+        return ""
+    if not _SAFE_CONSTRAINT_RE.fullmatch(cleaned) or cleaned.startswith(".") or ".." in cleaned:
         return ""
     try:
         reject_secrets(cleaned)
     except SecretDetectedError:
         return ""
-    return cleaned[:80] if len(cleaned) <= 80 and cleaned.isprintable() else ""
+    return cleaned if cleaned.isprintable() else ""
 
 
 def parse_python_dependency_details(doc):
@@ -343,7 +355,7 @@ def parse_python_dependency_details(doc):
 
 
 def parse_javascript_dependency_details(doc):
-    """Extract manifest-declared npm dependency constraints and groups."""
+    """Extract manifest-declared npm dependency constraints and normalized groups."""
     if not isinstance(doc, dict):
         return {}
     group_map = (
@@ -368,8 +380,38 @@ def parse_javascript_dependency_details(doc):
             if not cleaned or cleaned != raw_name or not valid_package_name(cleaned, ecosystem="javascript"):
                 continue
             norm = cleaned.lower()
-            details.setdefault(norm, {"constraint": _safe_constraint(raw_spec), "group": group})
+            existing = details.get(norm)
+            if existing is None:
+                details[norm] = {"constraint": _safe_constraint(raw_spec), "group": group}
+            else:
+                groups = existing.get("groups")
+                if groups is None:
+                    if existing["group"] != group:
+                        existing["groups"] = [existing["group"], group]
+                elif group not in groups:
+                    groups.append(group)
     return details
+
+
+def derive_javascript_dependency_groups(details):
+    """Derive package.json section membership from normalized dependency_details."""
+    if not isinstance(details, dict):
+        return {}
+    buckets = {section: set() for section in _JS_GROUP_TO_SECTION.values()}
+    for dep_name, info in details.items():
+        if not isinstance(dep_name, str) or not isinstance(info, dict):
+            continue
+        raw_groups = info.get("groups")
+        groups = (
+            raw_groups
+            if isinstance(raw_groups, list) and raw_groups
+            else ([info["group"]] if isinstance(info.get("group"), str) else [])
+        )
+        for group in groups:
+            section = _JS_GROUP_TO_SECTION.get(group)
+            if section is not None:
+                buckets[section].add(dep_name)
+    return {section: sorted(names_set) for section, names_set in buckets.items() if names_set}
 
 
 def _add_script_commands(result, scripts):
@@ -540,7 +582,12 @@ def code_map(tree, facts, emit, manifests):
             role = "migration"
         elif file.suffix == ".py":
             role = "module"
-        data = {k:v for k,v in facts.get((path, blob), {}).items() if k not in {"_workspace", "dependency_details"}}
+        fact = facts.get((path, blob), {})
+        data = {k: v for k, v in fact.items() if k not in {"_workspace", "dependency_details"}}
+        if file.name == "package.json" and "dependency_groups" not in data:
+            derived_groups = derive_javascript_dependency_groups(fact.get("dependency_details"))
+            if derived_groups:
+                data["dependency_groups"] = derived_groups
         manifest_path = (package / "pyproject.toml").as_posix()
         manifest = manifests.get((manifest_path, tree.get(manifest_path)))
         if manifest is not None:
