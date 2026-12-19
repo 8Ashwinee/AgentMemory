@@ -3,7 +3,8 @@ function hasRelativeFindingPath(path) {
     path.trim() !== "" &&
     !path.startsWith("/") &&
     !path.startsWith("\\") &&
-    !/^[a-zA-Z]:/.test(path);
+    !/^[a-zA-Z]:/.test(path) &&
+    !path.split(/[\\/]+/).includes("..");
 }
 
 function inspectFinding(item) {
@@ -13,7 +14,7 @@ function inspectFinding(item) {
 
   if (hasRelativeFindingPath(item.path)) {
     const actions = element("div","","actions");
-    actions.append(copyAction("Copy path",item.path));
+    actions.append(copyAnalysis("Copy path", () => item.path, detail));
     detail.append(actions);
   }
 

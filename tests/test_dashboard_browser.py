@@ -412,8 +412,13 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
 
     subprocess.run(["git", "add", relative_path], cwd=tmp_path, check=True)
     subprocess.run(
-        ["git", "-c", "user.name=Demo", "-c", "user.email=demo@example.org",
-         "-c", "commit.gpgsign=false", "commit", "-qm", "test: unicode path"],
+        [
+            "git",
+            "-c", "user.name=Demo",
+            "-c", "user.email=demo@example.org",
+            "-c", "commit.gpgsign=false",
+            "commit", "-qm", "test: unicode path",
+        ],
         cwd=tmp_path,
         check=True,
     )
@@ -439,10 +444,47 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
     assert page.get_by_role("button", name="Confirm review").is_visible()
 
     review_action.select_option("decision")
-    assert page.get_by_placeholder("Decision title or error").is_visible()
-    assert page.get_by_placeholder("Your rationale or verified solution").is_visible()
 
-    for invalid_path in ("", None, "/rooted/file.py", r"C:\private\file.py", r"\rooted\file.py"):
+    title_input = page.get_by_placeholder("Decision title or error")
+    body_input = page.get_by_placeholder("Your rationale or verified solution")
+
+    assert title_input.is_visible()
+    assert body_input.is_visible()
+
+    title_input.fill("Keep verified finding")
+    body_input.fill("This is a review draft that must remain intact.")
+
+    # Simulate an unavailable clipboard API to exercise the fallback.
+    page.evaluate(
+        """Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: undefined
+        })"""
+    )
+
+    copy_button.click()
+
+    fallback = page.locator('textarea[aria-label="Copy path"]')
+    assert fallback.is_visible()
+    assert fallback.input_value() == relative_path
+
+    # Copying the path must not clear the review draft.
+    assert title_input.input_value() == "Keep verified finding"
+    assert body_input.input_value() == "This is a review draft that must remain intact."
+
+    # Check the mobile layout before testing invalid paths.
+    page.set_viewport_size({"width": 375, "height": 820})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    for invalid_path in (
+        "",
+        None,
+        "/rooted/file.py",
+        r"C:\private\file.py",
+        r"\rooted\file.py",
+        "../private/file.py",
+        "nested/../private.py",
+    ):
         page.evaluate(
             """path => inspectFinding({
                 title: "Finding without a relative path",
@@ -452,6 +494,3 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
             invalid_path,
         )
         assert page.get_by_role("button", name="Copy path").count() == 0
-
-    page.set_viewport_size({"width": 375, "height": 820})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
