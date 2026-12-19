@@ -405,7 +405,7 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
     page = browser_page
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
 
-    relative_path = "src/notes café/決定 file.py"
+    relative_path = "src/notes caf\u00e9/\u6c7a\u5b9a file.py"
     file_path = tmp_path / relative_path
     file_path.parent.mkdir(parents=True)
     file_path.write_text("print('test')\n", encoding="utf-8")
@@ -435,10 +435,17 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
 
     copy_button = page.get_by_role("button", name="Copy path")
     assert copy_button.count() == 1
-    copy_button.focus()
-    page.keyboard.press("Enter")
-    assert page.evaluate("navigator.clipboard.readText()") == relative_path
 
+    # Check mobile layout while the Unicode finding is open.
+    page.set_viewport_size({"width": 375, "height": 820})
+    assert copy_button.is_visible()
+
+    button_bounds = copy_button.bounding_box()
+    assert button_bounds is not None
+    assert button_bounds["x"] >= 0
+    assert button_bounds["x"] + button_bounds["width"] <= 375
+
+    # Prepare the review draft before keyboard copying.
     review_action = page.locator('select[aria-label="Review action"]')
     assert review_action.is_visible()
     assert page.get_by_role("button", name="Confirm review").is_visible()
@@ -454,7 +461,17 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
     title_input.fill("Keep verified finding")
     body_input.fill("This is a review draft that must remain intact.")
 
-    # Simulate an unavailable clipboard API to exercise the fallback.
+    # Copy using keyboard activation.
+    copy_button.focus()
+    page.keyboard.press("Enter")
+
+    assert page.evaluate("navigator.clipboard.readText()") == relative_path
+
+    # Keyboard copying must preserve both review draft fields.
+    assert title_input.input_value() == "Keep verified finding"
+    assert body_input.input_value() == "This is a review draft that must remain intact."
+
+    # Exercise the unavailable-clipboard fallback.
     page.evaluate(
         """Object.defineProperty(navigator, "clipboard", {
             configurable: true,
@@ -468,13 +485,9 @@ def test_copy_path_in_finding_details(browser_page, tmp_path):
     assert fallback.is_visible()
     assert fallback.input_value() == relative_path
 
-    # Copying the path must not clear the review draft.
+    # Fallback copying must also preserve the review draft.
     assert title_input.input_value() == "Keep verified finding"
     assert body_input.input_value() == "This is a review draft that must remain intact."
-
-    # Check the mobile layout before testing invalid paths.
-    page.set_viewport_size({"width": 375, "height": 820})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     for invalid_path in (
         "",

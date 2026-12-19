@@ -14,7 +14,7 @@ function inspectFinding(item) {
 
   if (hasRelativeFindingPath(item.path)) {
     const actions = element("div","","actions");
-    actions.append(copyAnalysis("Copy path", () => item.path, detail));
+    actions.append(copyAnalysis("Copy path", () => item.path, actions));
     detail.append(actions);
   }
 
